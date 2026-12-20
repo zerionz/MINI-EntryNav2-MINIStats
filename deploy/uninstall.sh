@@ -13,6 +13,7 @@ mount -o remount,rw /
 trap 'sync; mount -o remount,ro / || true' EXIT
 rm -f /etc/systemd/system/multi-user.target.wants/mini-stats-worker.service
 rm -f /etc/systemd/system/mini-stats-worker.service
+rm -rf /opt/mini-stats
 rm -rf /opt/hmi/data/ro/Plugins/MiniStatsApp
 sync
 mount -o remount,ro /

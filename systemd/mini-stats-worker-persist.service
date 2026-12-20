@@ -8,7 +8,7 @@ Type=simple
 StandardOutput=null
 StandardError=null
 Environment="LD_LIBRARY_PATH=/usr/local/lib"
-ExecStart=/var/local/mini-stats/mini_stats_worker
+ExecStart=/opt/mini-stats/mini_stats_worker
 Restart=on-failure
 RestartSec=3
 
