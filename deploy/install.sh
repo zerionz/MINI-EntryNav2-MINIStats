@@ -29,16 +29,17 @@ if [ -x /lib/ld-linux-armhf.so.3 ]; then
     [ -z "$missing" ] || die "head unit libraries incompatible:\n$missing"
 fi
 
-say "installing worker binary into /var/local/mini-stats (writable data partition)..."
-mkdir -p /var/local/mini-stats
+# /var/local is noexec on EntryNav2; keep executable code on /opt.
 systemctl stop mini-stats-worker.service 2>/dev/null || true
-cp "$BIN_DIR/mini_stats_worker" /var/local/mini-stats/mini_stats_worker.tmp
-chmod 0755 /var/local/mini-stats/mini_stats_worker.tmp
-mv -f /var/local/mini-stats/mini_stats_worker.tmp /var/local/mini-stats/mini_stats_worker
-
-say "installing persistent systemd unit..."
+say "installing worker and service on the executable system partition..."
 mount -o remount,rw /
 trap 'sync; mount -o remount,ro / || true' EXIT
+mkdir -p /opt/mini-stats
+cp "$BIN_DIR/mini_stats_worker" /opt/mini-stats/mini_stats_worker.tmp
+chmod 0755 /opt/mini-stats/mini_stats_worker.tmp
+cmp "$BIN_DIR/mini_stats_worker" /opt/mini-stats/mini_stats_worker.tmp
+mv -f /opt/mini-stats/mini_stats_worker.tmp /opt/mini-stats/mini_stats_worker
+
 cp "$SYS_DIR/mini-stats-worker-persist.service" /etc/systemd/system/mini-stats-worker.service
 mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -sf /etc/systemd/system/mini-stats-worker.service \
