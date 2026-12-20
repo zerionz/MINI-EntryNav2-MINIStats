@@ -1,3 +1,5 @@
+> **English UI fork:** All four dashboards, OPTION/console/settings menus, DTC details, confirmation dialogs, worker results and the 139-entry DTC dictionary use English. The visible author credit has been removed; licensing and source attribution remain intact. Build a new ARM package before installing; upstream releases do not include these changes.
+
 # MINI EntryNav2 Native Telemetry & 6-ECU Diagnostics Suite (`MINI-EntryNav2-MINIStats`)
 
 **Language / 语言:** [简体中文](README.md) | [English](README.en.md)

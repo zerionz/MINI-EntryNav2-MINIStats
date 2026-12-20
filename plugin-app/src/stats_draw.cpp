@@ -472,32 +472,32 @@ void fmtDuration(double sec, char* out, size_t cap) {
 
 const char* ecuCnName(uint8_t addr) {
     switch (addr) {
-    case 0x12: return "发动机";
-    case 0x18: return "爱信8AT";
-    case 0x29: return "车身稳定";
-    case 0x40: return "车身域控";
-    case 0x60: return "组合仪表";
-    case 0x63: return "车机主机";
-    default:   return "车辆模块";
+    case 0x12: return "Engine";
+    case 0x18: return "Aisin 8AT";
+    case 0x29: return "Stability control";
+    case 0x40: return "Body controller";
+    case 0x60: return "Instrument cluster";
+    case 0x63: return "Head unit";
+    default:   return "Vehicle module";
     }
 }
 
 void formatEcuDtcLine(const EcuInfo& e, char* out, size_t cap) {
     if (!e.online) {
-        snprintf(out, cap, "模块未响应 / 待扫描");
+        snprintf(out, cap, "No response / scan pending");
         return;
     }
     if (e.totalDtcs == 0) {
-        snprintf(out, cap, "无故障码");
+        snprintf(out, cap, "No fault codes");
         return;
     }
     if (e.storedDtcs == 0) {
-        snprintf(out, cap, "共 %u 条故障码", e.totalDtcs);
+        snprintf(out, cap, "%u fault codes", e.totalDtcs);
         return;
     }
     if (e.storedDtcs == 1) {
         const DtcItem& d = e.dtcs[0];
-        const char* tag = (d.status & 0x01) ? "活跃/确认" : ((d.status & 0x08) ? "已确认" : "历史位");
+        const char* tag = (d.status & 0x01) ? "Active/confirmed" : ((d.status & 0x08) ? "Confirmed" : "History");
         snprintf(out, cap, "%06X [0x%02X %s]", d.code, d.status, tag);
         return;
     }
@@ -551,12 +551,12 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     memset(cards, 0, sizeof(cards));
 
     // Card 0: Boost
-    cards[0].title = "涡轮相对增压";
+    cards[0].title = "Boost pressure";
     if (s.boostAbsKpa.valid && s.ambKpa.valid) {
-        snprintf(cards[0].sub, sizeof(cards[0].sub), "绝压 %.1f / 大气 %.1f kPa",
+        snprintf(cards[0].sub, sizeof(cards[0].sub), "Absolute %.1f / ambient %.1f kPa",
                  s.boostAbsKpa.val, s.ambKpa.val);
     } else {
-        snprintf(cards[0].sub, sizeof(cards[0].sub), "DME 01 0B / 01 33 · 等待数据");
+        snprintf(cards[0].sub, sizeof(cards[0].sub), "DME 01 0B / 01 33 · Waiting for data");
     }
     if (s.boostRelBar.valid) {
         snprintf(cards[0].val, sizeof(cards[0].val), "%+.2f", s.boostRelBar.val);
@@ -570,9 +570,9 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     cards[0].unit = "bar";
 
     // Card 1: Oil Pressure
-    cards[1].title = "机油压力";
+    cards[1].title = "Oil pressure";
     snprintf(cards[1].sub, sizeof(cards[1].sub), "%s",
-             s.workerOnline ? "DME 22 586F · 实时油压" : "DME 22 586F · 等待数据");
+             s.workerOnline ? "DME 22 586F · Live oil pressure" : "DME 22 586F · Waiting for data");
     if (s.oilPressBar.valid) {
         snprintf(cards[1].val, sizeof(cards[1].val), "%.2f", s.oilPressBar.val);
         cards[1].frac = sat(s.oilPressBar.val / 5.5);
@@ -585,9 +585,9 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     cards[1].unit = "bar";
 
     // Card 2: High-pressure fuel rail
-    cards[2].title = "高压直喷油轨";
+    cards[2].title = "Fuel rail pressure";
     snprintf(cards[2].sub, sizeof(cards[2].sub), "%s",
-             s.workerOnline ? "DME 22 56D7 · 直喷压力" : "DME 22 56D7 · 等待数据");
+             s.workerOnline ? "DME 22 56D7 · Injection pressure" : "DME 22 56D7 · Waiting for data");
     if (s.railPressBar.valid) {
         snprintf(cards[2].val, sizeof(cards[2].val), "%.1f", s.railPressBar.val);
         cards[2].frac = sat(s.railPressBar.val / 250.0);
@@ -600,22 +600,22 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     cards[2].unit = "bar";
 
     // Card 3: 12V Battery
-    cards[3].title = "12V 电瓶电压";
+    cards[3].title = "12V battery";
     if (s.batteryV.valid) {
         snprintf(cards[3].val, sizeof(cards[3].val), "%.2f", s.batteryV.val);
         cards[3].frac = sat((s.batteryV.val - 11.0) / 4.0);
         if (s.batteryV.val >= 13.5) {
-            snprintf(cards[3].sub, sizeof(cards[3].sub), running && s.rpm.val > 2500 ? "高负荷供电稳定" : "发电机充电正常");
+            snprintf(cards[3].sub, sizeof(cards[3].sub), running && s.rpm.val > 2500 ? "Supply stable under load" : "Alternator charging normally");
             cards[3].color = kGreen;
         } else if (s.batteryV.val >= 12.2) {
-            snprintf(cards[3].sub, sizeof(cards[3].sub), !running ? "静态供电 (可安全清码)" : "供电偏低 · 留意充电");
+            snprintf(cards[3].sub, sizeof(cards[3].sub), !running ? "Static supply (DTC clear permitted)" : "Low supply / check charging");
             cards[3].color = kAmber;
         } else {
-            snprintf(cards[3].sub, sizeof(cards[3].sub), "电瓶电压偏低 (<12.2V)");
+            snprintf(cards[3].sub, sizeof(cards[3].sub), "Low battery voltage (<12.2V)");
             cards[3].color = kRed;
         }
     } else {
-        snprintf(cards[3].sub, sizeof(cards[3].sub), "DME 01 42 · 等待数据");
+        snprintf(cards[3].sub, sizeof(cards[3].sub), "DME 01 42 · Waiting for data");
         snprintf(cards[3].val, sizeof(cards[3].val), "--");
         cards[3].frac = 0.0;
         cards[3].color = kInactive;
@@ -660,7 +660,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
             snprintf(lbl, sizeof(lbl), "%s --", e.name);
         } else if (!e.online) {
             dotC = kRed; bdrC = kRed; bdrA = 190;
-            snprintf(lbl, sizeof(lbl), "%s 离线", e.name);
+            snprintf(lbl, sizeof(lbl), "%s offline", e.name);
         } else if (e.activeDtcs > 0) {
             dotC = kRed; bdrC = kRed; bdrA = 235;
             snprintf(lbl, sizeof(lbl), "%s %u", e.name, e.totalDtcs);
@@ -693,22 +693,22 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     Color engTop = 0x263E4D, engBot = 0x101C26;
     int engBdrA = 150;
     if (!s.workerOnline) {
-        snprintf(engTxt, sizeof(engTxt), "后台服务未连接");
+        snprintf(engTxt, sizeof(engTxt), "Worker disconnected");
         engDot = kRed; engTxtC = kRedSoft; engBdr = kRed;
         engTop = 0x4E191B; engBot = 0x1B0F13; engBdrA = 175;
     } else if (!s.pollingEnabled) {
-        snprintf(engTxt, sizeof(engTxt), "MOST 轮询已关闭");
+        snprintf(engTxt, sizeof(engTxt), "MOST polling off");
         engDot = kAmber; engTxtC = kAmber; engBdr = kAmber;
     } else if (running) {
-        snprintf(engTxt, sizeof(engTxt), "B48 运行 · %.0f RPM", s.rpm.val);
+        snprintf(engTxt, sizeof(engTxt), "B48 running / %.0f RPM", s.rpm.val);
         engDot = kAccept; engTxtC = kWhite; engBdr = kGreen;
         engTop = 0x16443A; engBot = 0x0C1F24; engBdrA = 165;
     } else if (s.rpm.valid) {
-        snprintf(engTxt, sizeof(engTxt), "点火 ON · 熄火 0 RPM");
+        snprintf(engTxt, sizeof(engTxt), "Ignition ON / engine off, 0 RPM");
         engDot = kAmber; engTxtC = kAmber; engBdr = kAmber;
         engTop = 0x3D2E16; engBot = 0x1A1814; engBdrA = 165;
     } else {
-        snprintf(engTxt, sizeof(engTxt), "等待 MOST 数据");
+        snprintf(engTxt, sizeof(engTxt), "Waiting for MOST data");
         engDot = kInfoActive; engTxtC = kInfoActive; engBdr = kBorderDef;
     }
     drawStatusPill(cv, boxX, 311, boxW, 42,
@@ -719,13 +719,13 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     // Status Capsule 2 (Y = 360..402, H = 42): MOST bus latency & fuel RON (16px!)
     char metaTxt[80];
     if (!s.workerOnline) {
-        snprintf(metaTxt, sizeof(metaTxt), "检查 /tmp/mini_stats.sock");
+        snprintf(metaTxt, sizeof(metaTxt), "Check /tmp/mini_stats.sock");
     } else {
         char ronBuf[16];
         if (s.fuelRon.valid) snprintf(ronBuf, sizeof(ronBuf), "%.1f RON", s.fuelRon.val);
         else snprintf(ronBuf, sizeof(ronBuf), "-- RON");
         if (!s.pollingEnabled) {
-            snprintf(metaTxt, sizeof(metaTxt), "MOST 0x06/F0 · 0 发包 · %s", ronBuf);
+            snprintf(metaTxt, sizeof(metaTxt), "MOST 0x06/F0 / 0 packets / %s", ronBuf);
         } else {
             snprintf(metaTxt, sizeof(metaTxt), "MOST 0x06/F0 · %ums · %s", s.latencyMs, ronBuf);
         }
@@ -746,19 +746,19 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
 
     char sumLine1[64];
     if (!s.workerOnline) {
-        snprintf(sumLine1, sizeof(sumLine1), "后台服务未连接 · 等待启动");
+        snprintf(sumLine1, sizeof(sumLine1), "Worker disconnected / waiting to start");
     } else if (s.scanInProgress) {
-        snprintf(sumLine1, sizeof(sumLine1), "正在扫描全车 6 ECU…");
+        snprintf(sumLine1, sizeof(sumLine1), "Scanning 6 ECUs...");
     } else if (!s.scanDone) {
-        snprintf(sumLine1, sizeof(sumLine1), "6 ECU 待扫描 · 按 OPTION 执行");
+        snprintf(sumLine1, sizeof(sumLine1), "6 ECUs pending / press OPTION to scan");
     } else {
         unsigned hist = (s.dtcTotalCount >= s.dtcActiveCount)
                         ? (s.dtcTotalCount - s.dtcActiveCount) : 0;
-        snprintf(sumLine1, sizeof(sumLine1), "%u/6 ECU 在线 · %u 活跃 / %u 历史",
+        snprintf(sumLine1, sizeof(sumLine1), "%u/6 ECUs online / %u active / %u history",
                  s.ecuOnlineCount, s.dtcActiveCount, hist);
     }
     cv.drawText(cx, 431, sumLine1, 18, kWhite, kAlignCenter, boxW - 14);
-    cv.drawText(cx, 456, "按 OPTION 扫描 / 进入操作台", 15, kNotify, kAlignCenter, boxW - 14);
+    cv.drawText(cx, 456, "OPTION: scan / open console", 15, kNotify, kAlignCenter, boxW - 14);
 
     // Right 2x4 Compact Metric Grid (X = 672..1100, 2 cols x 209px + 10px gap; 4 rows x 109px + 10px gap)
     struct RightItem {
@@ -775,7 +775,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     memset(rItems, 0, sizeof(rItems));
 
     // (0,0) Oil Temp
-    rItems[0].col = 0; rItems[0].row = 0; rItems[0].label = "机油温度";
+    rItems[0].col = 0; rItems[0].row = 0; rItems[0].label = "Oil temp";
     snprintf(rItems[0].did, sizeof(rItems[0].did), "01 5C");
     if (s.oilTempC.valid) {
         snprintf(rItems[0].val, sizeof(rItems[0].val), "%.0f", s.oilTempC.val);
@@ -788,7 +788,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[0].unit = "°C";
 
     // (0,1) Coolant Temp
-    rItems[1].col = 0; rItems[1].row = 1; rItems[1].label = "冷却液温";
+    rItems[1].col = 0; rItems[1].row = 1; rItems[1].label = "Coolant";
     snprintf(rItems[1].did, sizeof(rItems[1].did), "22 4300");
     if (s.coolantC.valid) {
         snprintf(rItems[1].val, sizeof(rItems[1].val), "%.1f", s.coolantC.val);
@@ -801,7 +801,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[1].unit = "°C";
 
     // (0,2) IAT
-    rItems[2].col = 0; rItems[2].row = 2; rItems[2].label = "进气温 IAT";
+    rItems[2].col = 0; rItems[2].row = 2; rItems[2].label = "Intake air IAT";
     snprintf(rItems[2].did, sizeof(rItems[2].did), "22 580F");
     if (s.iatC.valid) {
         snprintf(rItems[2].val, sizeof(rItems[2].val), "%.1f", s.iatC.val);
@@ -814,7 +814,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[2].unit = "°C";
 
     // (0,3) Cat Temp
-    rItems[3].col = 0; rItems[3].row = 3; rItems[3].label = "三元催化";
+    rItems[3].col = 0; rItems[3].row = 3; rItems[3].label = "Catalyst";
     snprintf(rItems[3].did, sizeof(rItems[3].did), "01 3C");
     if (s.catTempC.valid) {
         snprintf(rItems[3].val, sizeof(rItems[3].val), "%.0f", s.catTempC.val);
@@ -827,7 +827,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[3].unit = "°C";
 
     // (1,0) AFR / Lambda
-    rItems[4].col = 1; rItems[4].row = 0; rItems[4].label = "空燃比 AFR";
+    rItems[4].col = 1; rItems[4].row = 0; rItems[4].label = "AFR";
     if (running && s.afrAct.valid) {
         if (s.lambdaAct.valid) snprintf(rItems[4].did, sizeof(rItems[4].did), "λ %.3f", s.lambdaAct.val);
         else snprintf(rItems[4].did, sizeof(rItems[4].did), "22 5889");
@@ -835,7 +835,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
         rItems[4].bar = (s.afrAct.val < 13.5) ? kIce : kGreen;
         rItems[4].frac = dmax(0.25, dmin(0.92, (s.afrAct.val - 10.5) / 6.0));
     } else {
-        snprintf(rItems[4].did, sizeof(rItems[4].did), running ? "22 5889" : "熄火屏蔽");
+        snprintf(rItems[4].did, sizeof(rItems[4].did), running ? "22 5889" : "Hidden: engine off");
         snprintf(rItems[4].val, sizeof(rItems[4].val), "--");
         rItems[4].bar = kInactive;
         rItems[4].frac = 0.0;
@@ -843,7 +843,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[4].unit = "";
 
     // (1,1) Ignition timing
-    rItems[5].col = 1; rItems[5].row = 1; rItems[5].label = "点火提前角";
+    rItems[5].col = 1; rItems[5].row = 1; rItems[5].label = "Ignition";
     snprintf(rItems[5].did, sizeof(rItems[5].did), "22 4A49");
     if (running && s.ignTimingDeg.valid) {
         snprintf(rItems[5].val, sizeof(rItems[5].val), "%+.1f°", s.ignTimingDeg.val);
@@ -857,7 +857,7 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[5].unit = "";
 
     // (1,2) Fuel trims ST / LT
-    rItems[6].col = 1; rItems[6].row = 2; rItems[6].label = "燃油修正";
+    rItems[6].col = 1; rItems[6].row = 2; rItems[6].label = "Fuel trim";
     snprintf(rItems[6].did, sizeof(rItems[6].did), "ST / LT");
     {
         char stBuf[16], ltBuf[16];
@@ -875,9 +875,9 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
     rItems[6].unit = "";
 
     // (1,3) MAF + Load
-    rItems[7].col = 1; rItems[7].row = 3; rItems[7].label = "进气 · 负荷";
-    if (s.loadPct.valid) snprintf(rItems[7].did, sizeof(rItems[7].did), "负荷 %.0f%%", s.loadPct.val);
-    else snprintf(rItems[7].did, sizeof(rItems[7].did), "负荷 --");
+    rItems[7].col = 1; rItems[7].row = 3; rItems[7].label = "Intake / load";
+    if (s.loadPct.valid) snprintf(rItems[7].did, sizeof(rItems[7].did), "Load %.0f%%", s.loadPct.val);
+    else snprintf(rItems[7].did, sizeof(rItems[7].did), "Load --");
     if (s.mafGps.valid) snprintf(rItems[7].val, sizeof(rItems[7].val), "%.2f", s.mafGps.val);
     else snprintf(rItems[7].val, sizeof(rItems[7].val), "--");
     rItems[7].unit = "g/s";
@@ -923,38 +923,38 @@ void renderPage1(Canvas& cv, const StatsSnapshot& s) {
 void renderPage2(Canvas& cv, const StatsSnapshot& s) {
     // Left column: Extended fuel/O2/torque rows (X = 4..394, W = 390, Y = 7..473, H = 466)
     cv.drawPanel(kSafeL, 7, 390, 466, 9.0, kTintNormal, kBorderDef, 96, kIce);
-    cv.drawText(kSafeL + 16, 34, "燃油 · 氧传感与负荷明细", 22, kNotify, kAlignLeft);
+    cv.drawText(kSafeL + 16, 34, "Fuel / oxygen sensors / load", 22, kNotify, kAlignLeft);
 
     struct KvRow { const char* k; char v[48]; };
     KvRow ext[9];
     memset(ext, 0, sizeof(ext));
-    ext[0].k = "目标空燃比 λ (01 44)";
+    ext[0].k = "Lambda (01 44)";
     if (s.cmdLambda.valid) snprintf(ext[0].v, sizeof(ext[0].v), "%.3f", s.cmdLambda.val);
     else snprintf(ext[0].v, sizeof(ext[0].v), "--");
 
-    ext[1].k = "前宽域氧电流 (01 34)";
+    ext[1].k = "O2 current";
     if (s.o2FrontMa.valid) {
         double v = (fabs(s.o2FrontMa.val) < 0.005) ? 0.0 : s.o2FrontMa.val;
         snprintf(ext[1].v, sizeof(ext[1].v), "%+.2f mA", v);
     } else snprintf(ext[1].v, sizeof(ext[1].v), "--");
 
-    ext[2].k = "后氧传感电压 (01 15)";
+    ext[2].k = "O2 voltage";
     if (s.o2RearV.valid) snprintf(ext[2].v, sizeof(ext[2].v), "%.2f V", s.o2RearV.val);
     else snprintf(ext[2].v, sizeof(ext[2].v), "--");
 
-    ext[3].k = "实时喷油速率 (01 9D)";
+    ext[3].k = "Fuel rate (01 9D)";
     if (s.fuelRateGps.valid) snprintf(ext[3].v, sizeof(ext[3].v), "%.2f g/s", s.fuelRateGps.val);
     else snprintf(ext[3].v, sizeof(ext[3].v), "--");
 
-    ext[4].k = "排气质量流量 (01 9E)";
+    ext[4].k = "Exhaust flow";
     if (s.exhFlowKgh.valid) snprintf(ext[4].v, sizeof(ext[4].v), "%.1f kg/h", s.exhFlowKgh.val);
     else snprintf(ext[4].v, sizeof(ext[4].v), "--");
 
-    ext[5].k = "碳罐吹扫 (01 2E)";
+    ext[5].k = "EVAP purge (01 2E)";
     if (s.evapPurgePct.valid) snprintf(ext[5].v, sizeof(ext[5].v), "%.1f%%", s.evapPurgePct.val);
     else snprintf(ext[5].v, sizeof(ext[5].v), "--");
 
-    ext[6].k = "节气门 / 油门 D·E";
+    ext[6].k = "Throttle / pedal D/E";
     if (s.tpsPct.valid && s.pedalDPct.valid && s.pedalEPct.valid) {
         snprintf(ext[6].v, sizeof(ext[6].v), "%.1f%% · %.0f%% / %.0f%%",
                  s.tpsPct.val, s.pedalDPct.val, s.pedalEPct.val);
@@ -964,14 +964,14 @@ void renderPage2(Canvas& cv, const StatsSnapshot& s) {
         snprintf(ext[6].v, sizeof(ext[6].v), "--");
     }
 
-    ext[7].k = "实际 / 基准扭矩";
+    ext[7].k = "Torque";
     if (s.actualTrqPct.valid && s.refTrqNm.valid) {
-        snprintf(ext[7].v, sizeof(ext[7].v), "%.0f%% · 基准 %.0f Nm", s.actualTrqPct.val, s.refTrqNm.val);
+        snprintf(ext[7].v, sizeof(ext[7].v), "%.0f%% / %.0f Nm", s.actualTrqPct.val, s.refTrqNm.val);
     } else {
         snprintf(ext[7].v, sizeof(ext[7].v), "--");
     }
 
-    ext[8].k = "发动机内部摩擦损耗";
+    ext[8].k = "Engine friction loss";
     if (s.fricTrqPct.valid) snprintf(ext[8].v, sizeof(ext[8].v), "%.0f%%", s.fricTrqPct.val);
     else snprintf(ext[8].v, sizeof(ext[8].v), "--");
 
@@ -986,7 +986,7 @@ void renderPage2(Canvas& cv, const StatsSnapshot& s) {
     // Middle column: OBD Mode 01 Readiness (X = 404..766, W = 362, Y = 7..473, H = 466)
     Color midBar = (!s.readinessValid) ? kInfoActive : (s.milOn ? kRed : kGreen);
     cv.drawPanel(404, 7, 362, 466, 9.0, kTintNormal, kBorderDef, 96, midBar);
-    cv.drawText(420, 34, "年检排放就绪状态 (Mode 01)", 22, kNotify, kAlignLeft);
+    cv.drawText(420, 34, "Emissions readiness (Mode 01)", 22, kNotify, kAlignLeft);
 
     unsigned supCnt = 0, rdyCnt = 0;
     for (int bit = 0; bit < 8; ++bit) {
@@ -1004,25 +1004,25 @@ void renderPage2(Canvas& cv, const StatsSnapshot& s) {
 
     char milHead[64], milSub[64];
     if (!s.readinessValid) {
-        snprintf(milHead, sizeof(milHead), "MIL 排放故障灯：等待读取");
-        snprintf(milSub, sizeof(milSub), "正在拉取 DME Mode 01 01 状态");
+        snprintf(milHead, sizeof(milHead), "MIL: waiting for data");
+        snprintf(milSub, sizeof(milSub), "Reading DME Mode 01 01 status");
     } else if (s.milOn) {
-        snprintf(milHead, sizeof(milHead), "MIL 排放故障灯：亮起 (%u 码)", s.obdDtcCount);
-        snprintf(milSub, sizeof(milSub), "支持项 %u/%u 就绪 · 请先检查故障码", rdyCnt, supCnt);
+        snprintf(milHead, sizeof(milHead), "MIL: ON (%u codes)", s.obdDtcCount);
+        snprintf(milSub, sizeof(milSub), "%u/%u supported ready / check DTCs first", rdyCnt, supCnt);
     } else {
-        snprintf(milHead, sizeof(milHead), "MIL 排放故障灯：熄灭 (正常)");
+        snprintf(milHead, sizeof(milHead), "MIL: OFF (normal)");
         if (supCnt > 0 && rdyCnt == supCnt) {
-            snprintf(milSub, sizeof(milSub), "支持项 %u/%u 全部就绪 · 满足年检", rdyCnt, supCnt);
+            snprintf(milSub, sizeof(milSub), "%u/%u supported ready / checks complete", rdyCnt, supCnt);
         } else {
-            snprintf(milSub, sizeof(milSub), "支持项 %u/%u 已就绪 · 其余待完成", rdyCnt, supCnt);
+            snprintf(milSub, sizeof(milSub), "%u/%u supported ready / others pending", rdyCnt, supCnt);
         }
     }
     cv.drawText(456, 86, milHead, 20, kWhite, kAlignLeft, 286);
     cv.drawText(456, 117, milSub, 17, milWarn ? kRedSoft : kGreenSoft, kAlignLeft, 286);
 
     static const char* const kMonNames[8] = {
-        "失火监测", "燃油系统", "综合部件", "三元催化器",
-        "氧传感器", "氧传加热器", "EVAP 碳罐", "VVT / 进气"
+        "Misfire", "Fuel system", "Components", "Catalyst",
+        "O2 sensor", "O2 heater", "EVAP", "VVT / intake"
     };
     for (int idx = 0; idx < 8; ++idx) {
         int col = idx % 2, row = idx / 2;
@@ -1053,43 +1053,43 @@ void renderPage2(Canvas& cv, const StatsSnapshot& s) {
 
     // Right column: Archive & clear history (X = 776..1100, W = 324, Y = 7..473, H = 466)
     cv.drawPanel(776, 7, 324, 466, 9.0, kTintNormal, kBorderDef, 96, kAmber);
-    cv.drawText(792, 34, "底层档案与清码记录", 22, kNotify, kAlignLeft);
+    cv.drawText(792, 34, "ECU details / clear history", 22, kNotify, kAlignLeft);
 
     struct ArchRow { const char* k; char v[48]; Color col; };
     ArchRow arch[9];
     memset(arch, 0, sizeof(arch));
 
-    arch[0].k = "适配汽油标号"; arch[0].col = s.fuelRon.valid ? kGreen : kInactive;
+    arch[0].k = "Fuel RON"; arch[0].col = s.fuelRon.valid ? kGreen : kInactive;
     if (s.fuelRon.valid) snprintf(arch[0].v, sizeof(arch[0].v), "%.1f RON", s.fuelRon.val);
     else snprintf(arch[0].v, sizeof(arch[0].v), "--");
 
-    arch[1].k = "ECU 底层里程"; arch[1].col = s.ecuOdoKm.valid ? kWhite : kInactive;
+    arch[1].k = "Odometer"; arch[1].col = s.ecuOdoKm.valid ? kWhite : kInactive;
     if (s.ecuOdoKm.valid) fmtThousands(s.ecuOdoKm.val, arch[1].v, sizeof(arch[1].v), " km");
     else snprintf(arch[1].v, sizeof(arch[1].v), "--");
 
-    arch[2].k = "本次启动时长"; arch[2].col = s.runTimeS.valid ? kWhite : kInactive;
+    arch[2].k = "Run time"; arch[2].col = s.runTimeS.valid ? kWhite : kInactive;
     if (s.runTimeS.valid) fmtDuration(s.runTimeS.val, arch[2].v, sizeof(arch[2].v));
     else snprintf(arch[2].v, sizeof(arch[2].v), "--");
 
-    arch[3].k = "清码后里程"; arch[3].col = s.clrDistKm.valid ? kIce : kInactive;
+    arch[3].k = "Since clear"; arch[3].col = s.clrDistKm.valid ? kIce : kInactive;
     if (s.clrDistKm.valid) fmtThousands(s.clrDistKm.val, arch[3].v, sizeof(arch[3].v), " km");
     else snprintf(arch[3].v, sizeof(arch[3].v), "--");
 
-    arch[4].k = "清码后暖机"; arch[4].col = s.clrWarmups.valid ? kIce : kInactive;
-    if (s.clrWarmups.valid) snprintf(arch[4].v, sizeof(arch[4].v), "%.0f 次", s.clrWarmups.val);
+    arch[4].k = "Warmups"; arch[4].col = s.clrWarmups.valid ? kIce : kInactive;
+    if (s.clrWarmups.valid) snprintf(arch[4].v, sizeof(arch[4].v), "%.0f cycles", s.clrWarmups.val);
     else snprintf(arch[4].v, sizeof(arch[4].v), "--");
 
-    arch[5].k = "亮灯里程"; arch[5].col = s.milDistKm.valid ? kWhite : kInactive;
+    arch[5].k = "MIL distance"; arch[5].col = s.milDistKm.valid ? kWhite : kInactive;
     if (s.milDistKm.valid) fmtThousands(s.milDistKm.val, arch[5].v, sizeof(arch[5].v), " km");
     else snprintf(arch[5].v, sizeof(arch[5].v), "--");
 
-    arch[6].k = "DME 供应商"; arch[6].col = kNotify;
+    arch[6].k = "DME supplier"; arch[6].col = kNotify;
     snprintf(arch[6].v, sizeof(arch[6].v), "%s", s.dmeSupplier);
 
-    arch[7].k = "EGS 变速箱"; arch[7].col = kNotify;
+    arch[7].k = "EGS type"; arch[7].col = kNotify;
     snprintf(arch[7].v, sizeof(arch[7].v), "%s", s.egsSupplier);
 
-    arch[8].k = "EGS 硬件号"; arch[8].col = kNotify;
+    arch[8].k = "EGS HW ID"; arch[8].col = kNotify;
     snprintf(arch[8].v, sizeof(arch[8].v), "%s", s.egsHwId);
 
     for (int i = 0; i < 9; ++i) {
@@ -1105,26 +1105,26 @@ void renderPage3(Canvas& cv, const StatsSnapshot& s) {
     Color banBar = !s.workerOnline ? kRed : (s.dtcActiveCount > 0 ? kAmber : kGreen);
     cv.drawPanel(kSafeL, 7, kSafeW, 58, 9.0, kTintAccent, kBorderDef, 96, banBar);
 
-    const char* banTitle = "全车 6 模块 UDS 体检完成";
-    if (!s.workerOnline) banTitle = "后台诊断服务未连接";
-    else if (s.scanInProgress) banTitle = "正在顺序扫描全车 6 ECU…";
-    else if (!s.scanDone) banTitle = "尚未执行全车 6 ECU 体检";
+    const char* banTitle = "6-ECU UDS scan complete";
+    if (!s.workerOnline) banTitle = "Diagnostic worker disconnected";
+    else if (s.scanInProgress) banTitle = "Scanning 6 ECUs sequentially...";
+    else if (!s.scanDone) banTitle = "6-ECU scan not run yet";
     cv.drawText(kSafeL + 16, 36, banTitle, 20, kWhite, kAlignLeft, 290);
 
     char banMeta[96];
     if (s.workerOnline && s.scanDone) {
         unsigned hist = (s.dtcTotalCount >= s.dtcActiveCount)
                         ? (s.dtcTotalCount - s.dtcActiveCount) : 0;
-        snprintf(banMeta, sizeof(banMeta), "耗时 %.2fs · %u/6 在线 · %u 活跃 / %u 历史",
+        snprintf(banMeta, sizeof(banMeta), "%.2fs / %u/6 online / %u active / %u history",
                  s.scanTotalMs / 1000.0, s.ecuOnlineCount, s.dtcActiveCount, hist);
     } else if (!s.workerOnline) {
-        snprintf(banMeta, sizeof(banMeta), "请确认 mini_stats_worker 已启动");
+        snprintf(banMeta, sizeof(banMeta), "Check mini_stats_worker is running");
     } else {
-        snprintf(banMeta, sizeof(banMeta), "单次全车扫描约 4~5 秒");
+        snprintf(banMeta, sizeof(banMeta), "Full scan takes about 4-5 seconds");
     }
     cv.drawText(308, 36, banMeta, 17, kInfoActive, kAlignLeft, 480);
     cv.drawText(kSafeR - 14, 36,
-                s.workerOnline ? "按 OPTION 扫描 / 操作台 >" : "请确认后台服务运行中",
+                s.workerOnline ? "OPTION: scan / console >" : "Check worker is running",
                 16, s.workerOnline ? kAmber : kInfoActive, kAlignRight, 290);
 
     for (int idx = 0; idx < 6; ++idx) {
@@ -1145,21 +1145,21 @@ void renderPage3(Canvas& cv, const StatsSnapshot& s) {
         char badge[36];
         Color badgeBg = kBorderDef, badgeTxt = kInfoActive;
         if (!s.workerOnline) {
-            snprintf(badge, sizeof(badge), "服务离线");
+            snprintf(badge, sizeof(badge), "Worker offline");
             badgeBg = kRed; badgeTxt = kRedSoft;
         } else if (!s.scanDone) {
-            snprintf(badge, sizeof(badge), "待扫描");
+            snprintf(badge, sizeof(badge), "Scan pending");
         } else if (!e.online) {
-            snprintf(badge, sizeof(badge), "无响应");
+            snprintf(badge, sizeof(badge), "No response");
             badgeBg = kRed; badgeTxt = kRedSoft;
         } else if (e.activeDtcs > 0) {
-            snprintf(badge, sizeof(badge), "%u 活跃 · 共 %u 码", e.activeDtcs, e.totalDtcs);
+            snprintf(badge, sizeof(badge), "%u active / %u total codes", e.activeDtcs, e.totalDtcs);
             badgeBg = kRed; badgeTxt = kRedSoft;
         } else if (e.totalDtcs > 0) {
-            snprintf(badge, sizeof(badge), "%u 历史/确认", e.totalDtcs);
+            snprintf(badge, sizeof(badge), "%u history/confirmed", e.totalDtcs);
             badgeBg = kAmber; badgeTxt = kAmber;
         } else {
-            snprintf(badge, sizeof(badge), "0 故障 · 正常");
+            snprintf(badge, sizeof(badge), "0 faults / normal");
             badgeBg = kGreen; badgeTxt = kGreen;
         }
         int bw = cv.measureText(badge, 15) + 18;
@@ -1180,31 +1180,31 @@ void renderPage3(Canvas& cv, const StatsSnapshot& s) {
         cv.fillRect(x + 16, y + 60, w - 30, 1, kBorderDef, 58);
 
         char dtcLine[64];
-        if (!s.workerOnline) snprintf(dtcLine, sizeof(dtcLine), "后台诊断服务未连接");
-        else if (!s.scanDone) snprintf(dtcLine, sizeof(dtcLine), "按 OPTION 执行全车扫描");
+        if (!s.workerOnline) snprintf(dtcLine, sizeof(dtcLine), "Diagnostic worker disconnected");
+        else if (!s.scanDone) snprintf(dtcLine, sizeof(dtcLine), "OPTION: scan all ECUs");
         else formatEcuDtcLine(e, dtcLine, sizeof(dtcLine));
         Color dtcCol = (!s.workerOnline || !s.scanDone || !e.online) ? kInactive
                      : (e.totalDtcs == 0 ? kGreenSoft : kWhite);
         cv.drawText(x + 16, y + 90, dtcLine, 20, dtcCol, kAlignLeft, w - 30);
 
         char subLine[64];
-        if (!s.workerOnline) snprintf(subLine, sizeof(subLine), "请先启动 mini_stats_worker");
-        else if (!s.scanDone) snprintf(subLine, sizeof(subLine), "等待 19 02 AF 读取");
-        else if (!e.online) snprintf(subLine, sizeof(subLine), "错误码 %d / NRC 0x%02X", e.scanErr, e.scanNrc);
-        else if (e.addr == 0x12) snprintf(subLine, sizeof(subLine), "供应商 %s · 会话 0x%02X", s.dmeSupplier, e.session ? e.session : 1);
-        else if (e.addr == 0x18) snprintf(subLine, sizeof(subLine), "供应商 %s · 硬件 %s", s.egsSupplier, s.egsHwId);
-        else if (e.totalDtcs == 0) snprintf(subLine, sizeof(subLine), "模块在线 · 无历史或活跃码");
-        else snprintf(subLine, sizeof(subLine), "共 %u 码 · 会话 0x%02X", e.totalDtcs, e.session ? e.session : 1);
+        if (!s.workerOnline) snprintf(subLine, sizeof(subLine), "Start mini_stats_worker first");
+        else if (!s.scanDone) snprintf(subLine, sizeof(subLine), "Waiting for 19 02 AF read");
+        else if (!e.online) snprintf(subLine, sizeof(subLine), "Error %d / NRC 0x%02X", e.scanErr, e.scanNrc);
+        else if (e.addr == 0x12) snprintf(subLine, sizeof(subLine), "Supplier %s / session 0x%02X", s.dmeSupplier, e.session ? e.session : 1);
+        else if (e.addr == 0x18) snprintf(subLine, sizeof(subLine), "Supplier %s / hardware %s", s.egsSupplier, s.egsHwId);
+        else if (e.totalDtcs == 0) snprintf(subLine, sizeof(subLine), "ECU online / no history or active codes");
+        else snprintf(subLine, sizeof(subLine), "%u codes / session 0x%02X", e.totalDtcs, e.session ? e.session : 1);
         cv.drawText(x + 16, y + 127, subLine, 16, kInfoActive, kAlignLeft, w - 30);
 
         char msLine[32];
-        if (s.workerOnline && s.scanDone && e.online) snprintf(msLine, sizeof(msLine), "响应 %ums", e.respMs);
-        else snprintf(msLine, sizeof(msLine), "响应 --");
+        if (s.workerOnline && s.scanDone && e.online) snprintf(msLine, sizeof(msLine), "Response %ums", e.respMs);
+        else snprintf(msLine, sizeof(msLine), "Response --");
         cv.drawText(x + 16, y + 165, msLine, 16, kInfoMuted, kAlignLeft);
 
-        const char* actHint = !s.workerOnline ? "服务未连接"
-                            : ((!s.scanDone || !e.online) ? "等待扫描"
-                               : (e.totalDtcs > 0 ? "OPTION 操作台清码 >" : "正常无需处理"));
+        const char* actHint = !s.workerOnline ? "Worker disconnected"
+                            : ((!s.scanDone || !e.online) ? "Waiting for scan"
+                               : (e.totalDtcs > 0 ? "OPTION: DTC clear console >" : "Normal / no action required"));
         cv.drawText(x + w - 12, y + 165, actHint, 16,
                     (s.scanDone && e.online && e.totalDtcs > 0) ? kAmber : kInfoActive,
                     kAlignRight);
@@ -1223,7 +1223,7 @@ void renderPage4(Canvas& cv, const StatsSnapshot& s) {
     // Left: Control overview panel (X = 4..620, W = 616, Y = 7..473, H = 466)
     cv.drawPanel(kSafeL, 7, 616, 466, 9.0, kTintNormal, kBorderDef, 96, kAmber);
     char leftTitle[96];
-    snprintf(leftTitle, sizeof(leftTitle), "旋钮操作台：%s (0x%02X) 清码与通道控制",
+    snprintf(leftTitle, sizeof(leftTitle), "Console: %s (0x%02X) / clear and channel",
              sel.name, sel.addr);
     cv.drawText(kSafeL + 16, 34, leftTitle, 20, kNotify, kAlignLeft, 588);
 
@@ -1236,44 +1236,44 @@ void renderPage4(Canvas& cv, const StatsSnapshot& s) {
     CtrlRow rows[6];
     memset(rows, 0, sizeof(rows));
 
-    snprintf(rows[0].txt, sizeof(rows[0].txt), "重新扫描全车 6 个 ECU (19 02 AF)");
-    snprintf(rows[0].right, sizeof(rows[0].right), "%s", s.scanInProgress ? "扫描中…" : "约 4.4s");
+    snprintf(rows[0].txt, sizeof(rows[0].txt), "Rescan all 6 ECUs (19 02 AF)");
+    snprintf(rows[0].right, sizeof(rows[0].right), "%s", s.scanInProgress ? "Scanning..." : "About 4.4s");
 
     if (s.scanDone && sel.online && sel.totalDtcs > 0) {
         char dtcBuf[64];
         formatEcuDtcLine(sel, dtcBuf, sizeof(dtcBuf));
         snprintf(rows[1].txt, sizeof(rows[1].txt), "[%s] %s",
-                 sel.activeDtcs > 0 ? "活跃" : "历史", dtcBuf);
+                 sel.activeDtcs > 0 ? "Active" : "History", dtcBuf);
         rows[1].color = sel.activeDtcs > 0 ? kRedSoft : kAmber;
     } else if (s.scanDone && sel.online) {
-        snprintf(rows[1].txt, sizeof(rows[1].txt), "[正常] %s 当前无故障码", sel.name);
+        snprintf(rows[1].txt, sizeof(rows[1].txt), "[OK] %s has no fault codes", sel.name);
         rows[1].color = kGreenSoft;
     } else {
-        snprintf(rows[1].txt, sizeof(rows[1].txt), "[待扫描] 按 OPTION 进操作台切模块");
+        snprintf(rows[1].txt, sizeof(rows[1].txt), "[Pending] OPTION: console / select ECU");
         rows[1].color = kInfoActive;
     }
     snprintf(rows[1].right, sizeof(rows[1].right), "%s 0x%02X", sel.name, sel.addr);
 
-    snprintf(rows[2].txt, sizeof(rows[2].txt), "清除 %s (0x%02X) 故障码 (14 FF FF FF)…", sel.name, sel.addr);
-    const char* clrHint = "待读取互锁";
-    if (canClear) clrHint = "OPTION 二级确认 >";
-    else if (!s.workerOnline) clrHint = "服务未连接";
-    else if (!s.pollingEnabled) clrHint = "轮询已关闭";
-    else if (s.speedKmh.valid && s.speedKmh.val > 0.5) clrHint = "需先停车静止";
-    else if (s.rpm.valid && s.rpm.val > 0.5) clrHint = "需先熄火通电";
+    snprintf(rows[2].txt, sizeof(rows[2].txt), "Clear %s (0x%02X) DTCs (14 FF FF FF)...", sel.name, sel.addr);
+    const char* clrHint = "Interlock check pending";
+    if (canClear) clrHint = "OPTION: confirm >";
+    else if (!s.workerOnline) clrHint = "Worker disconnected";
+    else if (!s.pollingEnabled) clrHint = "Polling off";
+    else if (s.speedKmh.valid && s.speedKmh.val > 0.5) clrHint = "Stop the vehicle first";
+    else if (s.rpm.valid && s.rpm.val > 0.5) clrHint = "Engine off required";
     snprintf(rows[2].right, sizeof(rows[2].right), "%s", clrHint);
     rows[2].focus = true;
 
-    snprintf(rows[3].txt, sizeof(rows[3].txt), "[%s] MOST 自动轮询 (进 4S 时关闭)",
+    snprintf(rows[3].txt, sizeof(rows[3].txt), "[%s] MOST polling (off for servicing)",
              s.pollingEnabled ? "✓" : " ");
     snprintf(rows[3].right, sizeof(rows[3].right), "%s",
-             s.pollingEnabled ? "已开启 · 2 Hz" : "已关闭 · 0 包");
+             s.pollingEnabled ? "ON / 2 Hz" : "OFF / 0 packets");
 
-    snprintf(rows[4].txt, sizeof(rows[4].txt), "首页车模视图 (F56 俯视 + 6 ECU)");
-    snprintf(rows[4].right, sizeof(rows[4].right), "纯 MOST 方案");
+    snprintf(rows[4].txt, sizeof(rows[4].txt), "Home vehicle view (F56 / 6 ECUs)");
+    snprintf(rows[4].right, sizeof(rows[4].right), "MOST diagnostics");
 
-    snprintf(rows[5].txt, sizeof(rows[5].txt), "导出快照至 /tmp/mini_stats_last.txt");
-    snprintf(rows[5].right, sizeof(rows[5].right), "RAM 临时文件");
+    snprintf(rows[5].txt, sizeof(rows[5].txt), "Export snapshot to /tmp/mini_stats_last.txt");
+    snprintf(rows[5].right, sizeof(rows[5].right), "Temporary RAM file");
 
     for (int i = 0; i < 6; ++i) {
         int ry = 66 + i * 66;
@@ -1295,9 +1295,9 @@ void renderPage4(Canvas& cv, const StatsSnapshot& s) {
                  canClear ? kTintAccent : kTintAlert,
                  canClear ? kGreen : kRed, 136,
                  canClear ? kGreen : kRed);
-    cv.drawText(648, 34, "清码安全互锁 · 实时检测", 20, kNotify, kAlignLeft);
+    cv.drawText(648, 34, "Clear interlock", 20, kNotify, kAlignLeft);
 
-    const char* lockTxt = canClear ? "已解锁 · 允许清码" : "已锁定 · 禁止清码";
+    const char* lockTxt = canClear ? "CLEAR ALLOWED" : "CLEAR BLOCKED";
     int lbw = cv.measureText(lockTxt, 16) + 20;
     cv.fillRoundRect(kSafeR - 12 - lbw, 19, lbw, 30, 15.0, canClear ? kGreen : kRed, 58);
     cv.strokeRoundRect(kSafeR - 12 - lbw, 19, lbw, 30, 15.0, canClear ? kGreen : kRed, 255, 1.0);
@@ -1307,27 +1307,27 @@ void renderPage4(Canvas& cv, const StatsSnapshot& s) {
     CheckRow checks[3];
     memset(checks, 0, sizeof(checks));
 
-    checks[0].k = "车速检测 (01 0D)";
+    checks[0].k = "Speed (01 0D)";
     checks[0].ok = spdOk;
-    if (!s.workerOnline) snprintf(checks[0].v, sizeof(checks[0].v), "✕ 服务未连接");
-    else if (!s.pollingEnabled) snprintf(checks[0].v, sizeof(checks[0].v), "✕ 轮询已关闭");
-    else if (!s.speedKmh.valid) snprintf(checks[0].v, sizeof(checks[0].v), "✕ 未读取车速");
-    else if (s.speedKmh.val <= 0.5) snprintf(checks[0].v, sizeof(checks[0].v), "✓ 0 km/h · 静止");
-    else snprintf(checks[0].v, sizeof(checks[0].v), "✕ %.0f km/h · 移动中", s.speedKmh.val);
+    if (!s.workerOnline) snprintf(checks[0].v, sizeof(checks[0].v), "✕ Worker disconnected");
+    else if (!s.pollingEnabled) snprintf(checks[0].v, sizeof(checks[0].v), "✕ Polling off");
+    else if (!s.speedKmh.valid) snprintf(checks[0].v, sizeof(checks[0].v), "✕ Speed unavailable");
+    else if (s.speedKmh.val <= 0.5) snprintf(checks[0].v, sizeof(checks[0].v), "✓ 0 km/h / stationary");
+    else snprintf(checks[0].v, sizeof(checks[0].v), "✕ %.0f km/h / moving", s.speedKmh.val);
 
-    checks[1].k = "发动机状态 (DME)";
+    checks[1].k = "Engine state (DME)";
     checks[1].ok = rpmOk;
-    if (!s.workerOnline) snprintf(checks[1].v, sizeof(checks[1].v), "✕ 服务未连接");
-    else if (!s.pollingEnabled) snprintf(checks[1].v, sizeof(checks[1].v), "✕ 轮询已关闭");
-    else if (!s.rpm.valid) snprintf(checks[1].v, sizeof(checks[1].v), "✕ 未读取转速");
-    else if (s.rpm.val <= 0.5) snprintf(checks[1].v, sizeof(checks[1].v), "✓ 0 RPM · 已熄火");
-    else snprintf(checks[1].v, sizeof(checks[1].v), "✕ %.0f RPM · 请先熄火", s.rpm.val);
+    if (!s.workerOnline) snprintf(checks[1].v, sizeof(checks[1].v), "✕ Worker disconnected");
+    else if (!s.pollingEnabled) snprintf(checks[1].v, sizeof(checks[1].v), "✕ Polling off");
+    else if (!s.rpm.valid) snprintf(checks[1].v, sizeof(checks[1].v), "✕ RPM unavailable");
+    else if (s.rpm.val <= 0.5) snprintf(checks[1].v, sizeof(checks[1].v), "✓ 0 RPM / engine off");
+    else snprintf(checks[1].v, sizeof(checks[1].v), "✕ %.0f RPM / stop engine first", s.rpm.val);
 
-    checks[2].k = "MOST 诊断通道";
+    checks[2].k = "MOST channel";
     checks[2].ok = chOk;
-    if (chOk) snprintf(checks[2].v, sizeof(checks[2].v), "✓ 0x06/F0 空闲 · %ums", s.latencyMs);
-    else if (s.workerOnline) snprintf(checks[2].v, sizeof(checks[2].v), "✕ 轮询已关闭 (0 包)");
-    else snprintf(checks[2].v, sizeof(checks[2].v), "✕ 后台服务未连接");
+    if (chOk) snprintf(checks[2].v, sizeof(checks[2].v), "✓ 0x06/F0 idle / %ums", s.latencyMs);
+    else if (s.workerOnline) snprintf(checks[2].v, sizeof(checks[2].v), "✕ Polling off (0 packets)");
+    else snprintf(checks[2].v, sizeof(checks[2].v), "✕ Worker disconnected");
 
     for (int i = 0; i < 3; ++i) {
         int cy = 66 + i * 56;
@@ -1340,32 +1340,32 @@ void renderPage4(Canvas& cv, const StatsSnapshot& s) {
 
     // Bottom-right: Last operation receipt & BMW UDS clear protection (X = 632..1100, W = 468, Y = 255..473, H = 218)
     cv.drawPanel(632, 255, 468, 218, 9.0, kTintNormal, kBorderDef, 96, kIce);
-    cv.drawText(648, 282, "最近操作回执与 UDS 清码保护", 20, kNotify, kAlignLeft);
+    cv.drawText(648, 282, "Last result / clear safeguards", 20, kNotify, kAlignLeft);
 
     char scanRec[96];
     if (s.workerOnline && s.scanDone) {
         unsigned hist = (s.dtcTotalCount >= s.dtcActiveCount)
                         ? (s.dtcTotalCount - s.dtcActiveCount) : 0;
-        snprintf(scanRec, sizeof(scanRec), "%u/6 在线 · %u 活跃 / %u 历史 (%.1fs)",
+        snprintf(scanRec, sizeof(scanRec), "%u/6 online / %u active / %u history (%.1fs)",
                  s.ecuOnlineCount, s.dtcActiveCount, hist, s.scanTotalMs / 1000.0);
     } else {
-        snprintf(scanRec, sizeof(scanRec), "尚未执行全车 6 ECU 扫描");
+        snprintf(scanRec, sizeof(scanRec), "6-ECU scan not run yet");
     }
 
-    const char* clrRec = s.hasLastClear ? s.lastClearSummary : "本次未执行清码 · 仅支持二级确认";
-    const char* recKeys[4] = { "最近扫描", "清码记录", "会话保护", "清后核验" };
+    const char* clrRec = s.hasLastClear ? s.lastClearSummary : "No clear / two-step confirmation required";
+    const char* recKeys[4] = { "Last scan", "Clear history", "Session", "Verify" };
     const char* recVals[4] = {
         scanRec,
         clrRec,
-        "超时不盲目重发 · NRC 21 退避重试",
-        "切 10 03 后必发 10 01 · 复读 19 02"
+        "No blind timeout retry / NRC 21 backoff",
+        "10 01 after 10 03 / reread 19 02"
     };
     Color recCols[4] = { kWhite, s.hasLastClear ? kGreenSoft : kInfoActive, kInfoActive, kInfoActive };
 
     for (int i = 0; i < 4; ++i) {
         int ry = 320 + i * 38;
-        cv.drawText(648, ry, recKeys[i], 16, kIce, kAlignLeft);
-        cv.drawText(726, ry, recVals[i], 16, recCols[i], kAlignLeft, 362);
+        cv.drawText(648, ry, recKeys[i], 16, kIce, kAlignLeft, 108);
+        cv.drawText(770, ry, recVals[i], 16, recCols[i], kAlignLeft, 318);
     }
 }
 

@@ -151,28 +151,28 @@ static void testUtf8ToUtf16() {
 static void testTranslateWorkerErrorExactStrings() {
     char buf[140];
     translateWorkerError("ERR ENGINE_RUNNING RPM=800\n", buf, sizeof(buf));
-    assert(strstr(buf, "发动机运行中") != NULL);
+    assert(strstr(buf, "stop engine") != NULL);
 
     translateWorkerError("ERR VEHICLE_MOVING SPD=12\n", buf, sizeof(buf));
-    assert(strstr(buf, "车辆移动中") != NULL);
+    assert(strstr(buf, "stop vehicle") != NULL);
 
     translateWorkerError("ERR ECU_PROGRAMMING\n", buf, sizeof(buf));
-    assert(strstr(buf, "刷写会话") != NULL);
+    assert(strstr(buf, "programming session") != NULL);
 
     translateWorkerError("ERR INTERLOCK_UNREADABLE\n", buf, sizeof(buf));
-    assert(strstr(buf, "互锁复核失败") != NULL);
+    assert(strstr(buf, "interlock check failed") != NULL);
 
     translateWorkerError("ERR NO_PENDING_TOKEN\n", buf, sizeof(buf));
-    assert(strstr(buf, "确认令牌无效") != NULL);
+    assert(strstr(buf, "invalid token") != NULL);
 
     translateWorkerError("ERR POLLING_DISABLED\n", buf, sizeof(buf));
-    assert(strstr(buf, "MOST 轮询已关闭") != NULL);
+    assert(strstr(buf, "enable MOST polling") != NULL);
 
     translateWorkerError("ERR CLEAR_FAILED ECU=0x18 NRC=0x22\n", buf, sizeof(buf));
     assert(strstr(buf, "NRC 0x22") != NULL);
 
     translateWorkerError("ERR CLEAR_FAILED ECU=0x18 NRC=0x00\n", buf, sizeof(buf));
-    assert(strstr(buf, "通信超时") != NULL);
+    assert(strstr(buf, "ECU timeout") != NULL);
 
     printf("[PASS] testTranslateWorkerErrorExactStrings\n");
 }
@@ -288,7 +288,7 @@ static void testIdleInterlockAndDirtyDiff(const char* workerBin) {
     assert(ctl.handleAction(kActCtrlPrepare, sink));
     assert(ms.eventCalls == 0); // MUST NOT jump to State 15!
     assert(ctl.pendingToken[0] == '\0');
-    assert(strstr(ctl.receiptMsg, "发动机运行中") != NULL);
+    assert(strstr(ctl.receiptMsg, "stop engine") != NULL);
 
     // Genuine app exit -> waits 300ms debounce, then sends SET_PAGE NONE, worker drops MOST, timer stops
     ctl.onStateFocus(kStateControl, false, sink);
@@ -362,7 +362,7 @@ static void testIgnOffTwoStepClearAndControls(const char* workerBin) {
     assert(ctl.handleAction(kActConfExecute, sink));
     assert(ctl.pendingToken[0] == '\0');
     assert(ms.lastEventId == kEvFocusControl);
-    assert(strstr(ctl.receiptMsg, "清码成功") != NULL);
+    assert(strstr(ctl.receiptMsg, "Clear OK") != NULL);
     assert(ctl.snap.ecus[1].totalDtcs == 0); // Verified re-read 1 -> 0!
 
     // Export RAM report
@@ -375,7 +375,7 @@ static void testIgnOffTwoStepClearAndControls(const char* workerBin) {
     assert(ctl.handleAction(kActCtrlPolling, sink));
     assert(!ctl.snap.pollingEnabled);
     assert(ms.lastBoolVal == false);
-    assert(strstr(ms.lastData[2], "MOST 轮询已关闭") != NULL);
+    assert(strstr(ms.lastData[2], "MOST polling off") != NULL);
     ctl.onStateFocus(kStateMain, true, sink);
     assert(ctl.handleAction(kActTbSelPage1, sink) && ms.lastImgSize < 300000);
     assert(ctl.handleAction(kActTbSelPage4, sink) && ms.lastImgSize < 300000);
@@ -481,8 +481,8 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
         assert(ms.listCalls == 1);
         assert(ms.lastListModel == kModListDtc);
         assert(ms.lastListCount == 1);
-        assert(strstr(ms.lastListRows[0].col0, "后台服务未连接") != NULL);
-        assert(strstr(ms.lastData[7], "后台服务未连接") != NULL);
+        assert(strstr(ms.lastListRows[0].col0, "Worker disconnected") != NULL);
+        assert(strstr(ms.lastData[7], "Worker disconnected") != NULL);
     }
 
     // 2. Live mock worker (ign_off): EGS 1 active DTC + cycle ECUs + dirty-diff + clear return to State 16
@@ -499,17 +499,17 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
 
         // State 14 shows DTC detail entry button with count for EGS (1)
         ctl.onStateFocus(kStateControl, true, sink);
-        assert(strstr(ms.lastData[6], "查看 EGS (0x18) 故障码明细 (1 条)") != NULL);
+        assert(strstr(ms.lastData[6], "View EGS (0x18) DTCs (1 codes)") != NULL);
 
-        // Enter State 16 -> renders EGS DTC list (1 row: CF3A51, 当前, verified Chinese desc)
+        // Enter State 16 -> renders EGS DTC list (1 row: CF3A51, 当前, English description)
         ctl.onStateFocus(kStateDtcDetail, true, sink);
         assert(ms.listCalls == 1);
         assert(ms.lastListModel == kModListDtc);
         assert(ms.lastListCount == 1);
         assert(strstr(ms.lastListRows[0].col0, "01 · CF3A51") != NULL);
-        assert(strstr(ms.lastListRows[0].col1, "当前 · 0x2F") != NULL);
+        assert(strstr(ms.lastListRows[0].col1, "Current / 0x2F") != NULL);
         assert(strstr(ms.lastListRows[0].col2, "DME") != NULL);
-        assert(strstr(ms.lastData[7], "清除 EGS (0x18) 全部故障码 (1 条") != NULL);
+        assert(strstr(ms.lastData[7], "Clear all EGS (0x18) DTCs (1 codes") != NULL);
 
         // Dirty-diff check: identical onWorkTick MUST emit 0 extra list updates (preserves scroll position!)
         ctl.onWorkTick(sink);
@@ -522,10 +522,10 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
         for (int i = 0; i < 4; ++i) {
             assert(ctl.handleAction(kActDtcNextEcu, sink));
         }
-        assert(ctl.snap.selectedEcuIdx == 0); // DME (0 DTCs -> "无故障码" / "正常")
+        assert(ctl.snap.selectedEcuIdx == 0); // DME (0 DTCs -> "No fault codes" / "Normal")
         assert(ms.lastListCount == 1);
-        assert(strstr(ms.lastListRows[0].col0, "无故障码") != NULL);
-        assert(strstr(ms.lastListRows[0].col1, "正常") != NULL);
+        assert(strstr(ms.lastListRows[0].col0, "no DTCs") != NULL);
+        assert(strstr(ms.lastListRows[0].col1, "Normal") != NULL);
 
         // Switch back to EGS (idx 1)
         assert(ctl.handleAction(kActDtcNextEcu, sink));
@@ -548,8 +548,8 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
         assert(ms.lastEventId == kEvFocusDtcDetail);
         assert(ctl.snap.ecus[1].totalDtcs == 0);
         assert(ms.lastListCount == 1);
-        assert(strstr(ms.lastListRows[0].col0, "无故障码") != NULL);
-        assert(strstr(ms.lastData[7], "清码成功") != NULL);
+        assert(strstr(ms.lastListRows[0].col0, "no DTCs") != NULL);
+        assert(strstr(ms.lastData[7], "Clear OK") != NULL);
 
         // Verify unknown code fallback formatting directly
         ctl.snap.ecus[1].totalDtcs = 1;
@@ -560,8 +560,8 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
         ctl.pushDtcDetailModels(sink);
         assert(ms.lastListCount == 1);
         assert(strstr(ms.lastListRows[0].col0, "01 · ABCDEF") != NULL);
-        assert(strstr(ms.lastListRows[0].col1, "亮灯 · 0x89") != NULL);
-        assert(strstr(ms.lastListRows[0].col2, "未收录原厂码") != NULL);
+        assert(strstr(ms.lastListRows[0].col1, "MIL ON / 0x89") != NULL);
+        assert(strstr(ms.lastListRows[0].col2, "Unlisted OEM code") != NULL);
 
         ctl.onStateFocus(kStateDtcDetail, false, sink);
         ctl.flushPendingUnfocus(true);
@@ -585,7 +585,7 @@ static void testDtcDetailNativeListFlow(const char* workerBin) {
         ms.eventCalls = 0;
         assert(ctl.handleAction(kActDtcClearPrep, sink));
         assert(ms.eventCalls == 0); // MUST stay on State 16!
-        assert(strstr(ms.lastData[7], "发动机运行中") != NULL);
+        assert(strstr(ms.lastData[7], "stop engine") != NULL);
 
         ctl.onStateFocus(kStateDtcDetail, false, sink);
         ctl.flushPendingUnfocus(true);
