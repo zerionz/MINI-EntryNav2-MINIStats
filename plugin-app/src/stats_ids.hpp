@@ -87,7 +87,6 @@ enum ModelId {
     kModTxtExport     = 408,
     kModTxtConfirm    = 409,
     kModTxtCancel     = 410,
-    kModTxtBuiltBy    = 411,
     kModTxtConfTitle  = 412,
     kModTxtBackMain   = 413,
     kModTxtDtcTitle   = 414,

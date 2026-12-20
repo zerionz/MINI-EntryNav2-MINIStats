@@ -89,24 +89,24 @@ struct ModelSink {
 
 inline void translateWorkerError(const char* resp, char* out, size_t cap) {
     if (!resp || !resp[0]) {
-        snprintf(out, cap, "操作失败：后台诊断服务无响应");
+        snprintf(out, cap, "Failed: diagnostic worker not responding");
     } else if (strstr(resp, "ENGINE_RUNNING") != NULL) {
-        snprintf(out, cap, "清码被拒：发动机运行中，请先熄火通电 (0 RPM)");
+        snprintf(out, cap, "Clear denied: stop engine, leave ignition on (0 RPM)");
     } else if (strstr(resp, "VEHICLE_MOVING") != NULL) {
-        snprintf(out, cap, "清码被拒：车辆移动中，请先停车挂 P 挡");
+        snprintf(out, cap, "Clear denied: stop vehicle and select Park");
     } else if (strstr(resp, "ECU_PROGRAMMING") != NULL || strstr(resp, "PROGRAMMING_SESSION") != NULL) {
-        snprintf(out, cap, "清码被拒：模块处于刷写会话 (0x02)");
+        snprintf(out, cap, "Clear denied: ECU in programming session (0x02)");
     } else if (strstr(resp, "POLLING_DISABLED") != NULL) {
-        snprintf(out, cap, "操作被拒：MOST 轮询已关闭，请先开启轮询");
+        snprintf(out, cap, "Denied: enable MOST polling first");
     } else if (strstr(resp, "TOKEN_EXPIRED") != NULL) {
-        snprintf(out, cap, "清码取消：确认令牌已过期 (15s)，请重新发起");
+        snprintf(out, cap, "Clear cancelled: token expired (15s); start again");
     } else if (strstr(resp, "TOKEN_MISMATCH") != NULL || strstr(resp, "MISSING_TOKEN") != NULL ||
                strstr(resp, "NO_PENDING_TOKEN") != NULL) {
-        snprintf(out, cap, "清码取消：确认令牌无效，请重新发起");
+        snprintf(out, cap, "Clear cancelled: invalid token; start again");
     } else if (strstr(resp, "MOST_UNAVAILABLE") != NULL) {
-        snprintf(out, cap, "清码失败：MOST 诊断通道不可用");
+        snprintf(out, cap, "Clear failed: MOST diagnostics unavailable");
     } else if (strstr(resp, "INTERLOCK_UNREADABLE") != NULL || strstr(resp, "LIVE_READ_FAIL") != NULL) {
-        snprintf(out, cap, "清码被拒：实时转速/车速互锁复核失败");
+        snprintf(out, cap, "Clear denied: live RPM/speed interlock check failed");
     } else if (strstr(resp, "CLEAR_FAILED") != NULL) {
         const char* pn = strstr(resp, "NRC=");
         if (pn) {
@@ -117,12 +117,12 @@ inline void translateWorkerError(const char* resp, char* out, size_t cap) {
                 nrcStr[--nl] = '\0';
             }
             if (strcmp(nrcStr, "0x00") != 0) {
-                snprintf(out, cap, "清码失败：ECU 返回拒绝 (NRC %s)", nrcStr);
+                snprintf(out, cap, "Clear denied by ECU (NRC %s)", nrcStr);
             } else {
-                snprintf(out, cap, "清码失败：ECU 通信超时 (未盲目重发)");
+                snprintf(out, cap, "Clear failed: ECU timeout (not blindly retried)");
             }
         } else {
-            snprintf(out, cap, "清码失败：ECU 通信异常 (未盲目重发)");
+            snprintf(out, cap, "Clear failed: ECU communication error (not retried)");
         }
     } else {
         // Strip trailing CR/LF
@@ -130,7 +130,7 @@ inline void translateWorkerError(const char* resp, char* out, size_t cap) {
         snprintf(clean, sizeof(clean), "%s", resp);
         size_t n = strlen(clean);
         while (n > 0 && (clean[n - 1] == '\r' || clean[n - 1] == '\n')) clean[--n] = '\0';
-        snprintf(out, cap, "操作未完成：%s", clean);
+        snprintf(out, cap, "Operation incomplete: %s", clean);
     }
 }
 
@@ -236,7 +236,7 @@ public:
         pendingEcuAddr = 0;
         pendingExpireMs = 0;
         clearReturnEvent = kEvFocusControl;
-        snprintf(receiptMsg, sizeof(receiptMsg), "本次通电未执行清码 · 仅支持单模块二级确认");
+        snprintf(receiptMsg, sizeof(receiptMsg), "No clear this ignition cycle / single ECU, two-step confirmation");
         dtcNote[0] = '\0';
         dtcScanNotePending = false;
         asyncRunning = false;
@@ -440,7 +440,7 @@ public:
         if (pthread_create(&asyncThread, NULL, &Controller::asyncThreadMain, this) != 0) {
             asyncRunning = false;
             pthread_mutex_unlock(&asyncMu);
-            snprintf(receiptMsg, sizeof(receiptMsg), "操作失败：无法启动后台校验线程");
+            snprintf(receiptMsg, sizeof(receiptMsg), "Failed: cannot start verification thread");
             if (effectiveReturnEvent() == kEvFocusDtcDetail) {
                 snprintf(dtcNote, sizeof(dtcNote), "%s", receiptMsg);
                 pushDtcDetailModels(sink);
@@ -489,7 +489,7 @@ public:
                 pendingToken[k] = '\0';
                 pendingEcuAddr = ecu;
                 pendingExpireMs = monoMsNow() + 14500ULL;
-                snprintf(receiptMsg, sizeof(receiptMsg), "互锁通过，请在 15 秒内二次确认清码");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Interlock passed: confirm clear within 15 seconds");
                 dtcNote[0] = '\0';
                 pushControlModels(sink);
                 if (sink.triggerEvent) sink.triggerEvent(sink.ctx, kEvFocusConfirm);
@@ -513,7 +513,7 @@ public:
                 int idx = ecuIndexByAddr(ecu);
                 const char* nm = (idx >= 0) ? snap.ecus[idx].name : "ECU";
                 snprintf(receiptMsg, sizeof(receiptMsg),
-                         "清码成功：%s (0x%02X) %u -> %u 码 (已复读核验)",
+                         "Clear OK: %s (0x%02X) %u -> %u codes (reread verified)",
                          nm, ecu, before, after);
             } else {
                 translateWorkerError(ok ? resp : "", receiptMsg, sizeof(receiptMsg));
@@ -605,15 +605,15 @@ public:
         if (dtcNote[0] != '\0') {
             snprintf(buf, sizeof(buf), "%s", dtcNote);
         } else if (!snap.workerOnline) {
-            snprintf(buf, sizeof(buf), "后台服务未连接 · 无法清码");
+            snprintf(buf, sizeof(buf), "Worker disconnected / cannot clear");
         } else if (snap.scanDone && sel.online && sel.totalDtcs > 0) {
-            snprintf(buf, sizeof(buf), "清除 %s (0x%02X) 全部故障码 (%u 条 · 14 FF FF FF)…",
+            snprintf(buf, sizeof(buf), "Clear all %s (0x%02X) DTCs (%u codes / 14 FF FF FF)...",
                      sel.name, sel.addr, sel.totalDtcs);
         } else if (snap.scanDone && sel.online) {
-            snprintf(buf, sizeof(buf), "%s (0x%02X) 当前无故障码 · 点此执行清码复核…",
+            snprintf(buf, sizeof(buf), "%s (0x%02X): no DTCs / select to clear and verify...",
                      sel.name, sel.addr);
         } else {
-            snprintf(buf, sizeof(buf), "清除 %s (0x%02X) 全部故障码 (14 FF FF FF)…",
+            snprintf(buf, sizeof(buf), "Clear all %s (0x%02X) DTCs (14 FF FF FF)...",
                      sel.name, sel.addr);
         }
         emitData(sink, kModDynDtcClearBtn, 7, buf);
@@ -628,29 +628,29 @@ public:
         unsigned rowCount = 0;
 
         if (!snap.workerOnline) {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "后台服务未连接");
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "离线");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "请确认后台 mini_stats_worker 服务已启动后再刷新");
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "Worker disconnected");
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Offline");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "Start mini_stats_worker, then refresh");
             rowCount = 1;
         } else if (snap.scanInProgress && sel.storedDtcs == 0) {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) · 扫描中", sel.name, sel.addr);
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "读取中");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "正在通过 MOST 0x06/0xF0 读取全车 6 ECU 故障码（约 4.4 秒）…");
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) / scanning", sel.name, sel.addr);
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Reading");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "Reading 6 ECUs via MOST 0x06/0xF0 (about 4.4 seconds)...");
             rowCount = 1;
         } else if (!snap.scanDone && sel.storedDtcs == 0 && sel.totalDtcs == 0) {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) · 尚未扫描", sel.name, sel.addr);
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "待扫描");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "请按 OPTION 键选择「刷新全车故障码」，或返回操作台扫描");
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) / not scanned", sel.name, sel.addr);
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Scan pending");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "OPTION: Refresh all DTCs, or scan from console");
             rowCount = 1;
         } else if (snap.scanDone && !sel.online) {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) · 未响应", sel.name, sel.addr);
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "离线");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "模块离线或通信超时，请确认点火电源状态后重试");
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) / no response", sel.name, sel.addr);
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Offline");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "ECU offline or timed out; check ignition, then retry");
             rowCount = 1;
         } else if (sel.storedDtcs == 0 && sel.totalDtcs == 0) {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) · 无故障码", sel.name, sel.addr);
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "正常");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "当前模块未检出存储或当前故障");
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) / no DTCs", sel.name, sel.addr);
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Normal");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "No stored or current faults found in this ECU");
             rowCount = 1;
         } else if (sel.storedDtcs > 0) {
             unsigned n = sel.storedDtcs;
@@ -660,33 +660,33 @@ public:
                 uint8_t st = sel.dtcs[i].status;
                 snprintf(rows[rowCount].col0, sizeof(rows[rowCount].col0), "%02u · %06X", i + 1u, code);
                 if ((st & 0x80u) != 0) {
-                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "亮灯 · 0x%02X", st);
+                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "MIL ON / 0x%02X", st);
                 } else if ((st & 0x01u) != 0) {
-                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "当前 · 0x%02X", st);
+                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "Current / 0x%02X", st);
                 } else {
-                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "历史 · 0x%02X", st);
+                    snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "History / 0x%02X", st);
                 }
                 const char* cn = lookupDtcCn(code);
                 if (cn) {
                     snprintf(rows[rowCount].col2, sizeof(rows[rowCount].col2), "%s", cn);
                 } else {
                     snprintf(rows[rowCount].col2, sizeof(rows[rowCount].col2),
-                             "未收录原厂码 · 代码 0x%06X · 状态 0x%02X", code, st);
+                             "Unlisted OEM code / 0x%06X / status 0x%02X", code, st);
                 }
                 ++rowCount;
             }
             if (sel.totalDtcs > n && rowCount < static_cast<unsigned>(kMaxDtcListRows)) {
-                snprintf(rows[rowCount].col0, sizeof(rows[rowCount].col0), "另有更多故障码");
-                snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "共 %u 条", sel.totalDtcs);
+                snprintf(rows[rowCount].col0, sizeof(rows[rowCount].col0), "More fault codes available");
+                snprintf(rows[rowCount].col1, sizeof(rows[rowCount].col1), "%u total", sel.totalDtcs);
                 snprintf(rows[rowCount].col2, sizeof(rows[rowCount].col2),
-                         "当前列表已展示前 %u 条，完整列表请通过操作台导出快照查看", n);
+                         "Showing first %u; export snapshot for full list", n);
                 ++rowCount;
             }
         } else {
-            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) · 共 %u 条",
+            snprintf(rows[0].col0, sizeof(rows[0].col0), "%s (0x%02X) / %u total",
                      sel.name, sel.addr, sel.totalDtcs);
-            snprintf(rows[0].col1, sizeof(rows[0].col1), "待刷新");
-            snprintf(rows[0].col2, sizeof(rows[0].col2), "请按 OPTION 键刷新以拉取详细故障码列表");
+            snprintf(rows[0].col1, sizeof(rows[0].col1), "Refresh pending");
+            snprintf(rows[0].col2, sizeof(rows[0].col2), "OPTION: refresh detailed fault list");
             rowCount = 1;
         }
 
@@ -703,26 +703,26 @@ public:
 
         char buf[160];
         if (!snap.workerOnline) {
-            snprintf(buf, sizeof(buf), "目标模块：%s (0x%02X) · 服务未连接 (点此切换)",
+            snprintf(buf, sizeof(buf), "Target: %s (0x%02X) / worker offline (select to change)",
                      sel.name, sel.addr);
         } else if (snap.scanDone && sel.online) {
-            snprintf(buf, sizeof(buf), "目标模块：%s (0x%02X) · %u 活跃 / 共 %u 码 (点此切换)",
+            snprintf(buf, sizeof(buf), "Target: %s (0x%02X) / %u active / %u total (select to change)",
                      sel.name, sel.addr, sel.activeDtcs, sel.totalDtcs);
         } else {
-            snprintf(buf, sizeof(buf), "目标模块：%s (0x%02X) · 待扫描 (点此切换)",
+            snprintf(buf, sizeof(buf), "Target: %s (0x%02X) / scan pending (select to change)",
                      sel.name, sel.addr);
         }
         emitData(sink, kModDynTargetEcu, 0, buf);
 
         if (!snap.workerOnline) {
-            snprintf(buf, sizeof(buf), "查看 %s (0x%02X) 故障码明细 (服务离线) →", sel.name, sel.addr);
+            snprintf(buf, sizeof(buf), "View %s (0x%02X) DTCs (worker offline) >", sel.name, sel.addr);
         } else if (snap.scanDone && sel.online) {
-            snprintf(buf, sizeof(buf), "查看 %s (0x%02X) 故障码明细 (%u 条) →",
+            snprintf(buf, sizeof(buf), "View %s (0x%02X) DTCs (%u codes) >",
                      sel.name, sel.addr, sel.totalDtcs);
         } else if (snap.scanDone && !sel.online) {
-            snprintf(buf, sizeof(buf), "查看 %s (0x%02X) 故障码明细 (未响应) →", sel.name, sel.addr);
+            snprintf(buf, sizeof(buf), "View %s (0x%02X) DTCs (no response) >", sel.name, sel.addr);
         } else {
-            snprintf(buf, sizeof(buf), "查看 %s (0x%02X) 故障码明细 (待扫描) →", sel.name, sel.addr);
+            snprintf(buf, sizeof(buf), "View %s (0x%02X) DTCs (scan pending) >", sel.name, sel.addr);
         }
         emitData(sink, kModDynViewDtcBtn, 6, buf);
 
@@ -730,41 +730,41 @@ public:
         bool rpmOk = (snap.workerOnline && snap.pollingEnabled && snap.rpm.valid && snap.rpm.val <= 0.5);
         bool canClr = (snap.workerOnline && snap.pollingEnabled && snap.canClear && spdOk && rpmOk);
 
-        snprintf(buf, sizeof(buf), "清除 %s (0x%02X) 故障码 (14 FF FF FF)…", sel.name, sel.addr);
+        snprintf(buf, sizeof(buf), "Clear %s (0x%02X) DTCs (14 FF FF FF)...", sel.name, sel.addr);
         emitData(sink, kModDynClearBtn, 1, buf);
 
         if (!snap.workerOnline) {
-            snprintf(buf, sizeof(buf), "安全互锁：后台服务未连接，禁止清码");
+            snprintf(buf, sizeof(buf), "Interlock: worker offline; clear blocked");
         } else if (!snap.pollingEnabled) {
-            snprintf(buf, sizeof(buf), "安全互锁：MOST 轮询已关闭 · 已锁定禁止清码");
+            snprintf(buf, sizeof(buf), "Interlock: MOST polling off / clear blocked");
         } else if (canClr) {
-            snprintf(buf, sizeof(buf), "安全互锁：0 km/h · 0 RPM · 已解锁允许清码");
+            snprintf(buf, sizeof(buf), "Interlock: 0 km/h / 0 RPM / clear allowed");
         } else {
             double spd = snap.speedKmh.valid ? snap.speedKmh.val : -1.0;
             double rpm = snap.rpm.valid ? snap.rpm.val : -1.0;
             if (spd >= 0.0 && rpm >= 0.0) {
-                snprintf(buf, sizeof(buf), "安全互锁：%.0f km/h · %.0f RPM · 已锁定 (%s)",
-                         spd, rpm, spd > 0.5 ? "需停车熄火" : "需熄火通电");
+                snprintf(buf, sizeof(buf), "Interlock: %.0f km/h / %.0f RPM / locked (%s)",
+                         spd, rpm, spd > 0.5 ? "Stop vehicle and engine" : "Engine off, ignition on required");
             } else {
-                snprintf(buf, sizeof(buf), "安全互锁：等待车速/转速实时读取 · 已锁定");
+                snprintf(buf, sizeof(buf), "Interlock: waiting for live speed/RPM / locked");
             }
         }
         emitData(sink, kModDynInterlock, 2, buf);
 
-        snprintf(buf, sizeof(buf), "回执：%s",
-                 receiptMsg[0] ? receiptMsg : (snap.hasLastClear ? snap.lastClearSummary : "无"));
+        snprintf(buf, sizeof(buf), "Result: %s",
+                 receiptMsg[0] ? receiptMsg : (snap.hasLastClear ? snap.lastClearSummary : "None"));
         emitData(sink, kModDynReceipt, 3, buf);
 
         // Confirm state (State 15) dynamic texts
         int confIdx = ecuIndexByAddr(pendingEcuAddr);
         const EcuInfo& confEcu = (confIdx >= 0) ? snap.ecus[confIdx] : sel;
-        snprintf(buf, sizeof(buf), "确认清除 %s (0x%02X) 全部故障码？", confEcu.name, confEcu.addr);
+        snprintf(buf, sizeof(buf), "Confirm clearing all %s (0x%02X) DTCs?", confEcu.name, confEcu.addr);
         emitData(sink, kModDynConfWarn, 4, buf);
 
         if (confEcu.addr == 0x12) {
-            snprintf(buf, sizeof(buf), "警告：清除 DME 会重置年检排放就绪状态 · 令牌 15 秒有效");
+            snprintf(buf, sizeof(buf), "Warning: DME clear resets emissions readiness / token valid 15s");
         } else {
-            snprintf(buf, sizeof(buf), "要求：挂 P 挡 + 熄火通电 (0 RPM) · 令牌 15 秒有效");
+            snprintf(buf, sizeof(buf), "Required: Park + engine off, ignition on (0 RPM) / token valid 15s");
         }
         emitData(sink, kModDynConfHint, 5, buf);
     }
@@ -885,7 +885,7 @@ public:
         // Expire stale confirm token automatically
         if (pendingToken[0] && monoMsNow() >= pendingExpireMs) {
             clearPendingToken();
-            snprintf(receiptMsg, sizeof(receiptMsg), "确认令牌已过期 (15s)，已自动取消");
+            snprintf(receiptMsg, sizeof(receiptMsg), "Token expired (15s); automatically cancelled");
             if (focusedState == kStateConfirmClr) {
                 unsigned retEv = effectiveReturnEvent();
                 if (retEv == kEvFocusDtcDetail) {
@@ -935,7 +935,7 @@ public:
                 if (strncmp(resp, "OK", 2) == 0) {
                     snap.scanInProgress = true;
                     scanGraceUntilMs = monoMsNow() + 9000ULL;
-                    snprintf(receiptMsg, sizeof(receiptMsg), "已触发全车 6 ECU 扫描 (约 4.4 秒)…");
+                    snprintf(receiptMsg, sizeof(receiptMsg), "6-ECU scan started (about 4.4 seconds)...");
                     if (actionId == kActDtcRefresh) {
                         snprintf(dtcNote, sizeof(dtcNote), "%s", receiptMsg);
                         dtcScanNotePending = true;
@@ -949,7 +949,7 @@ public:
                     }
                 }
             } else {
-                snprintf(receiptMsg, sizeof(receiptMsg), "扫描失败：后台服务未连接");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Scan failed: worker disconnected");
                 if (actionId == kActDtcRefresh) {
                     snprintf(dtcNote, sizeof(dtcNote), "%s", receiptMsg);
                     dtcScanNotePending = false;
@@ -984,7 +984,7 @@ public:
             uint8_t addr = snap.ecus[selIdx].addr;
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "CLEAR_PREPARE 0x%02X\n", addr);
-            snprintf(receiptMsg, sizeof(receiptMsg), "正在校验 %s (0x%02X) 实时安全互锁…",
+            snprintf(receiptMsg, sizeof(receiptMsg), "Checking %s (0x%02X) live safety interlock...",
                      snap.ecus[selIdx].name, addr);
             if (actionId == kActDtcClearPrep) {
                 clearReturnEvent = kEvFocusDtcDetail;
@@ -1004,7 +1004,7 @@ public:
             unsigned retEv = effectiveReturnEvent();
             if (!pendingToken[0] || monoMsNow() >= pendingExpireMs) {
                 clearPendingToken();
-                snprintf(receiptMsg, sizeof(receiptMsg), "清码取消：确认令牌已过期，请重新发起");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Clear cancelled: token expired; start again");
                 if (retEv == kEvFocusDtcDetail) {
                     snprintf(dtcNote, sizeof(dtcNote), "%s", receiptMsg);
                     pushDtcDetailModels(sink);
@@ -1016,7 +1016,7 @@ public:
             char cmd[96];
             snprintf(cmd, sizeof(cmd), "CLEAR_CONFIRM 0x%02X %s\n", pendingEcuAddr, pendingToken);
             uint8_t addr = pendingEcuAddr;
-            snprintf(receiptMsg, sizeof(receiptMsg), "正在执行 0x%02X 清码并复读核验…", addr);
+            snprintf(receiptMsg, sizeof(receiptMsg), "Clearing 0x%02X and rereading to verify...", addr);
             if (retEv == kEvFocusDtcDetail) {
                 snprintf(dtcNote, sizeof(dtcNote), "%s", receiptMsg);
             }
@@ -1029,7 +1029,7 @@ public:
             if (isAsyncBusy()) return true;
             unsigned retEv = effectiveReturnEvent();
             clearPendingToken();
-            snprintf(receiptMsg, sizeof(receiptMsg), "已取消清码操作");
+            snprintf(receiptMsg, sizeof(receiptMsg), "DTC clear cancelled");
             if (retEv == kEvFocusDtcDetail) {
                 dtcNote[0] = '\0';
                 dtcScanNotePending = false;
@@ -1048,9 +1048,9 @@ public:
             if (sendQuick(cmd, resp, sizeof(resp)) && strncmp(resp, "OK", 2) == 0) {
                 snap.pollingEnabled = want;
                 snprintf(receiptMsg, sizeof(receiptMsg), "%s",
-                         want ? "已开启 MOST 自动轮询" : "已关闭 MOST 轮询 (0 发包，可安全接 4S/ISTA)");
+                         want ? "MOST polling enabled" : "MOST polling off (0 packets; ready for dealer/ISTA)");
             } else {
-                snprintf(receiptMsg, sizeof(receiptMsg), "切换轮询失败：后台服务未连接");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Polling change failed: worker disconnected");
             }
             pushControlModels(sink);
             return true;
@@ -1058,9 +1058,9 @@ public:
 
         case kActCtrlExport:
             if (sendQuick("EXPORT_RAM\n", resp, sizeof(resp)) && strncmp(resp, "OK", 2) == 0) {
-                snprintf(receiptMsg, sizeof(receiptMsg), "已导出至 /tmp/mini_stats_last.txt (RAM)");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Exported to /tmp/mini_stats_last.txt (RAM)");
             } else {
-                snprintf(receiptMsg, sizeof(receiptMsg), "导出失败：后台服务未连接");
+                snprintf(receiptMsg, sizeof(receiptMsg), "Export failed: worker disconnected");
             }
             pushControlModels(sink);
             return true;

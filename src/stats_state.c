@@ -668,7 +668,7 @@ StatsInterlockCode stats_clear_confirm(StatsState *st, const StatsTransport *tr,
         stats_scan_single_ecu(st, tr, ecu_addr);
         rec.dtcs_after = st->ecus[idx].total_dtcs;
         snprintf(rec.summary, sizeof(rec.summary),
-                 "%s(0x%02X) 清码成功: %zu->%zu 码%s",
+                 "%s(0x%02X) clear OK: %zu->%zu codes%s",
                  meta->short_name, ecu_addr,
                  rec.dtcs_before, rec.dtcs_after,
                  used_ext ? " (10 03->10 01)" : "");
@@ -679,15 +679,15 @@ StatsInterlockCode stats_clear_confirm(StatsState *st, const StatsTransport *tr,
         rec.dtcs_after = st->ecus[idx].total_dtcs;
         if (r == STATS_ERR_NRC) {
             snprintf(rec.summary, sizeof(rec.summary),
-                     "%s(0x%02X) 清码被拒 NRC=0x%02X",
+                     "%s(0x%02X) clear denied NRC=0x%02X",
                      meta->short_name, ecu_addr, nrc);
         } else if (r == STATS_ERR_TIMEOUT) {
             snprintf(rec.summary, sizeof(rec.summary),
-                     "%s(0x%02X) 清码超时(未盲目重发)",
+                     "%s(0x%02X) clear timed out (not retried)",
                      meta->short_name, ecu_addr);
         } else {
             snprintf(rec.summary, sizeof(rec.summary),
-                     "%s(0x%02X) 清码失败 err=%d",
+                     "%s(0x%02X) clear failed err=%d",
                      meta->short_name, ecu_addr, r);
         }
     }

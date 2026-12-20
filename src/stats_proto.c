@@ -6,12 +6,12 @@
 #include <time.h>
 
 static const StatsEcuMeta k_ecu_meta[STATS_ECU_COUNT] = {
-    {0x12u, "DME",   "发动机控制",   2500u},
-    {0x18u, "EGS",   "爱信 8AT",     2500u},
-    {0x29u, "DSC",   "车身稳定系统", 5500u}, /* Verified ~3.48 s on F56 JCW */
-    {0x40u, "BDC",   "车身域控制器", 3500u},
-    {0x60u, "KOMBI", "组合仪表",     2500u},
-    {0x63u, "HU",    "车机主机",     2500u},
+    {0x12u, "DME",   "Engine control",   2500u},
+    {0x18u, "EGS",   "Aisin 8AT",     2500u},
+    {0x29u, "DSC",   "Stability control", 5500u}, /* Verified ~3.48 s on F56 JCW */
+    {0x40u, "BDC",   "Body domain controller", 3500u},
+    {0x60u, "KOMBI", "Instrument cluster",     2500u},
+    {0x63u, "HU",    "Head unit",     2500u},
 };
 
 int stats_ecu_index_by_addr(uint8_t addr) {

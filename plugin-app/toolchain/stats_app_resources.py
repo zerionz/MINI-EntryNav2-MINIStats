@@ -38,22 +38,21 @@ IMAGE_FILES = {
 def strings() -> dict:
     return {
         1: "MINI Stats",
-        10: "1 机舱核心",
-        11: "2 燃油 · 排放",
-        12: "3 全车 6 ECU",
-        13: "4 清码与控制",
-        14: "操作台 / 清码与设置",
-        15: "立即扫描全车 6 ECU (19 02 AF)",
-        16: "MOST 自动轮询（进 4S / 刷隐藏时关闭）",
-        17: "导出快照至 /tmp/mini_stats_last.txt",
-        18: "确认执行清码 (14 FF FF FF)",
-        19: "取消并返回",
-        20: "Built By TAO · 纯 MOST 诊断架构",
-        21: "二级安全清码确认",
-        22: "返回监测视图",
-        23: "模块故障码明细",
-        24: "刷新全车故障码 (19 02 AF)",
-        25: "切换下一个模块",
+        10: "1 Engine Core",
+        11: "2 Fuel & Emissions",
+        12: "3 Vehicle / 6 ECUs",
+        13: "4 Clear & Control",
+        14: "Console / Clear & Settings",
+        15: "Scan all 6 ECUs now (19 02 AF)",
+        16: "MOST polling (off for servicing/coding)",
+        17: "Export snapshot to /tmp/mini_stats_last.txt",
+        18: "Confirm DTC clear (14 FF FF FF)",
+        19: "Cancel and return",
+        21: "DTC clear: second confirmation",
+        22: "Return to dashboard",
+        23: "ECU fault details",
+        24: "Refresh all DTCs (19 02 AF)",
+        25: "Select next ECU",
     }
 
 
@@ -150,7 +149,6 @@ def build_xml() -> bytes:
         (408, 17),
         (409, 18),
         (410, 19),
-        (411, 20),
         (412, 21),
         (413, 22),
         (414, 23),
@@ -215,8 +213,6 @@ def build_xml() -> bytes:
     node(c_ctrl, "separator", id=607)
     node(c_ctrl, "checkbox", action=213, id=608, model=301, text=txt[16], textModel=407)
     node(c_ctrl, "button", action=214, id=609, model=408, text=txt[17])
-    node(c_ctrl, "separator", id=610)
-    node(c_ctrl, "label", id=611, model=411)
 
     # State 15: Two-Step Clear-DTC Confirmation Screen (only entered via focusEvent 95)
     st_conf = node(states, "hmiState", id=15, parentId=14, text=txt[21], textModel=412)
