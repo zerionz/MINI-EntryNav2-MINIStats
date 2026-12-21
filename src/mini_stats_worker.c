@@ -474,7 +474,8 @@ int main(int argc, char **argv) {
             st.active_page = STATS_PAGE_NONE;
             hooks.want_disconnect_most = 1;
         }
-        if (hooks.want_disconnect_most || !st.polling_enabled || st.active_page == STATS_PAGE_NONE) {
+        if (!st.polling_enabled ||
+            (st.active_page == STATS_PAGE_NONE && now >= st.gauge_lease_until_ms)) {
             hooks.want_disconnect_most = 0;
             if (st.most_connected) {
                 rt_close_most(&rt);
@@ -500,7 +501,8 @@ int main(int argc, char **argv) {
             continue;
         }
 
-        if (!st.polling_enabled || st.active_page == STATS_PAGE_NONE) {
+        if (!st.polling_enabled ||
+            (st.active_page == STATS_PAGE_NONE && now >= st.gauge_lease_until_ms)) {
             continue;
         }
         if (now < next_poll_ms) {
@@ -517,10 +519,11 @@ int main(int argc, char **argv) {
             continue;
         }
 
-        if (st.active_page == STATS_PAGE_ENGINE) {
+        if (st.active_page == STATS_PAGE_ENGINE ||
+            (st.active_page == STATS_PAGE_NONE && now < st.gauge_lease_until_ms)) {
             /* Poll live Page 1 metrics FIRST so the UI gets RPM/Boost/Oil/Rail/Battery in <0.5s
              * instead of waiting 4.4s behind the initial 6-ECU scan on cold focus. */
-            if (!st.scan_done && page1_polled_once) {
+            if (st.active_page == STATS_PAGE_ENGINE && !st.scan_done && page1_polled_once) {
                 stats_scan_all_ecus(&st, &tr);
             }
             stats_poll_page1(&st, &tr);

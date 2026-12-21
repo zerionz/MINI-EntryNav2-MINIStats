@@ -459,6 +459,27 @@ static void test_unix_socket_ipc(void) {
 }
 
 int main(void) {
+    {
+        StatsState feed;
+        StatsIpcHooks hooks;
+        char response[2048];
+        uint64_t now = stats_mono_ms();
+        stats_state_init(&feed);
+        memset(&hooks, 0, sizeof(hooks));
+        feed.most_connected = 1;
+        feed.battery_v.valid = 1;
+        feed.battery_v.val = 14.2;
+        feed.battery_v.updated_ms = now - 250;
+        assert(stats_ipc_dispatch(&feed, &hooks, "GET_ENGINE_FEED", now,
+                                  response, sizeof(response)) > 0);
+        assert(feed.active_page == STATS_PAGE_NONE);
+        assert(feed.gauge_lease_until_ms == now + STATS_GAUGE_LEASE_MS);
+        assert(strstr(response, "BATTERY_V=14.2000,250\n") != NULL);
+        assert(strstr(response, "IAT_C=--\n") != NULL);
+        assert(stats_ipc_dispatch(&feed, &hooks, "SET_POLLING 0", now,
+                                  response, sizeof(response)) > 0);
+        assert(feed.gauge_lease_until_ms == 0);
+    }
     printf("=== Running mini_stats_worker host unit tests ===\n");
     test_policy_and_framing();
     test_decoders_and_sentinels();

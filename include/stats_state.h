@@ -16,6 +16,7 @@ extern "C" {
 #define STATS_PAGE_CONTROL      3   /* 4 清码与控制 */
 
 #define STATS_LEASE_TIMEOUT_MS  10000u
+#define STATS_GAUGE_LEASE_MS     10000u
 #define STATS_CLEAR_TOKEN_TTL_MS 15000u
 #define STATS_CLEAR_BUSY_RETRIES 3u
 #define STATS_CLEAR_BUSY_BACKOFF_MS 350u
@@ -24,6 +25,7 @@ extern "C" {
 typedef struct {
     int    valid;
     double val;
+    uint64_t updated_ms;       /* per-value monotonic freshness for external consumers */
 } StatsMetric;
 
 typedef struct {
@@ -66,6 +68,7 @@ typedef struct {
     int      polling_enabled;   /* user master switch (default 1) */
     int      active_page;       /* -1=IDLE, 0..3 */
     uint64_t lease_until_ms;    /* monotonic deadline for active page focus */
+    uint64_t gauge_lease_until_ms; /* independent, read-only Z JCW consumer */
     int      most_connected;
     int      mock_mode;
     unsigned avg_latency_ms;

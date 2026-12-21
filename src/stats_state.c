@@ -41,11 +41,13 @@ void stats_state_init(StatsState *st) {
 static void set_metric(StatsMetric *m, double v) {
     m->valid = 1;
     m->val = v;
+    m->updated_ms = stats_mono_ms();
 }
 
 static void clear_metric(StatsMetric *m) {
     m->valid = 0;
     m->val = 0.0;
+    m->updated_ms = 0;
 }
 
 static void update_latency(StatsState *st, unsigned ms) {
@@ -168,6 +170,7 @@ int stats_poll_page1(StatsState *st, const StatsTransport *tr) {
     double v = 0.0;
     int ok_any = 0;
     int running = 0;
+    int amb_fresh = 0, boost_fresh = 0;
 
     if (!st || !tr || !tr->exchange) return 0;
 
@@ -188,14 +191,16 @@ int stats_poll_page1(StatsState *st, const StatsTransport *tr) {
     if (query_bmw_did(st, tr, 0x12u, 0x4201u, &v) ||
         query_obd_pid(st, tr, 0x33u, running, &v, NULL)) {
         set_metric(&st->amb_kpa, v);
+        amb_fresh = 1;
         ok_any++;
     }
     if (query_bmw_did(st, tr, 0x12u, 0x4205u, &v) ||
         query_obd_pid(st, tr, 0x0Bu, running, &v, NULL)) {
         set_metric(&st->boost_abs_kpa, v);
+        boost_fresh = 1;
         ok_any++;
     }
-    if (st->amb_kpa.valid && st->boost_abs_kpa.valid) {
+    if (amb_fresh && boost_fresh) {
         double rel = (st->boost_abs_kpa.val - st->amb_kpa.val) / 100.0;
         if (fabs(rel) < 0.005) rel = 0.0;
         set_metric(&st->boost_rel_bar, rel);
@@ -270,7 +275,8 @@ int stats_poll_page1(StatsState *st, const StatsTransport *tr) {
         set_metric(&st->load_pct, v);
         ok_any++;
     }
-    if (!st->fuel_ron.valid && query_bmw_did(st, tr, 0x12u, 0x5776u, &v)) {
+    if ((!st->fuel_ron.valid || stats_mono_ms() - st->fuel_ron.updated_ms > 60000u) &&
+        query_bmw_did(st, tr, 0x12u, 0x5776u, &v)) {
         set_metric(&st->fuel_ron, v);
         ok_any++;
     }

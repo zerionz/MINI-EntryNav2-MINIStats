@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,36 @@
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
 #endif
+
+/* Versioned, bounded read-only feed. Each value is VALUE,AGE_MS or --.
+ * The Gauge rejects values older than its own per-field threshold. */
+static size_t engine_feed(const StatsState *st, uint64_t now, char *out, size_t cap) {
+    struct FeedField { const char *key; const StatsMetric *metric; };
+    const struct FeedField fields[] = {
+        {"BOOST_BAR", &st->boost_rel_bar}, {"IAT_C", &st->iat_c},
+        {"OIL_PRESS_BAR", &st->oil_press_bar}, {"BATTERY_V", &st->battery_v},
+        {"RAIL_BAR", &st->rail_press_bar}, {"LAMBDA", &st->lambda_actual},
+        {"AFR", &st->afr_actual}, {"TIMING_DEG", &st->ign_timing_deg},
+        {"STFT_PCT", &st->stft_pct}, {"LTFT_PCT", &st->ltft_pct},
+        {"MAF_GPS", &st->maf_gps}, {"LOAD_PCT", &st->load_pct},
+        {"RON", &st->fuel_ron}
+    };
+    size_t i, used = 0;
+    int n = snprintf(out, cap, "OK ENGINE_FEED V=1 POLLING=%d MOCK=%d MOST=%d\n",
+                     st->polling_enabled, st->mock_mode, st->most_connected);
+    if (n < 0 || (size_t)n >= cap) return 0;
+    used = (size_t)n;
+    for (i = 0; i < sizeof(fields)/sizeof(fields[0]); ++i) {
+        const StatsMetric *m = fields[i].metric;
+        if (m->valid && m->updated_ms && now >= m->updated_ms && isfinite(m->val))
+            n = snprintf(out + used, cap - used, "%s=%.4f,%llu\n", fields[i].key,
+                         m->val, (unsigned long long)(now - m->updated_ms));
+        else n = snprintf(out + used, cap - used, "%s=--\n", fields[i].key);
+        if (n < 0 || (size_t)n >= cap - used) return 0;
+        used += (size_t)n;
+    }
+    return used;
+}
 
 static int write_all_fd(int fd, const char *buf, size_t len) {
     size_t sent = 0;
@@ -201,6 +232,17 @@ size_t stats_ipc_dispatch(StatsState *st, StatsIpcHooks *hooks,
         return len;
     }
 
+    if (strcmp(buf, "GET_ENGINE_FEED") == 0) {
+        /* Never change MINI Stats' active page or its polling master switch. */
+        if (st->polling_enabled) st->gauge_lease_until_ms = now_ms + STATS_GAUGE_LEASE_MS;
+        len = engine_feed(st, now_ms, out, out_cap);
+        return len ? len : (size_t)snprintf(out, out_cap, "ERR FEED_OVERFLOW\n");
+    }
+    if (strcmp(buf, "RELEASE_ENGINE_FEED") == 0) {
+        st->gauge_lease_until_ms = 0;
+        return (size_t)snprintf(out, out_cap, "OK RELEASED\n");
+    }
+
     if (strncmp(buf, "SET_PAGE ", 9) == 0) {
         const char *arg = buf + 9;
         while (*arg == ' ') arg++;
@@ -224,6 +266,7 @@ size_t stats_ipc_dispatch(StatsState *st, StatsIpcHooks *hooks,
         while (*arg == ' ') arg++;
         if (strcmp(arg, "0") == 0) {
             st->polling_enabled = 0;
+            st->gauge_lease_until_ms = 0;
             memset(&st->clear_pending, 0, sizeof(st->clear_pending));
             if (hooks) hooks->want_disconnect_most = 1;
             return (size_t)snprintf(out, out_cap, "OK POLLING=0\n");
